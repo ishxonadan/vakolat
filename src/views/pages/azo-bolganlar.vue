@@ -298,7 +298,14 @@ const saveMember = async (updatedMember) => {
 }
 
 const onUznelSynced = (member) => {
-  selectedMember.value = { ...selectedMember.value, ...member }
+  const positionLabel = categories.value.find(
+    (row) => row.value === member.USER_POSITION || row.label === member.USER_POSITION,
+  )?.label || member.USER_POSITION
+  selectedMember.value = {
+    ...selectedMember.value,
+    ...member,
+    USER_POSITION: positionLabel,
+  }
   uznelSyncEnabled.value = true
   newMemberAwaitingUznelSync.value = false
 }

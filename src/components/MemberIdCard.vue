@@ -44,6 +44,7 @@
 import { computed } from 'vue'
 import { generateBarcode } from '@/utils/barcode'
 import { formatExpiry, splitUserName, toNewUzbekLatin } from '@/utils/printMemberCard'
+import { resolveMemberCategoryLabel } from '@/utils/memberCategories'
 
 const props = defineProps({
   userNo: { type: String, default: '' },
@@ -57,7 +58,10 @@ const props = defineProps({
 
 const names = computed(() => splitUserName(props.userName))
 
-const positionDisplay = computed(() => toNewUzbekLatin(props.position).trim() || '—')
+const positionDisplay = computed(() => {
+  const label = resolveMemberCategoryLabel(props.position)
+  return toNewUzbekLatin(label).trim() || '—'
+})
 
 const kafedraDisplay = computed(() => {
   const value = props.kafedra

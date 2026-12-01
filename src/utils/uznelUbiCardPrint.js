@@ -5,6 +5,7 @@
  */
 
 import { toNewUzbekLatin } from '@/utils/printMemberCard'
+import { resolveMemberCategoryLabel } from '@/utils/memberCategories'
 
 const DEFAULT_FN_BASE = 'https://uznel.natlib.uz:444/FN/'
 const DEFAULT_JRF = 'Print_UZB_CODE128.JRF'
@@ -231,7 +232,9 @@ export function buildUznelCardPayload(member, config = {}) {
     || member?.UZNEL_ORG_ROW?.USER_SEQ_NO
     || '',
   ).trim()
-  const position = toNewUzbekLatin(member?.USER_POSITION || member?.position || '').trim()
+  const position = toNewUzbekLatin(
+    resolveMemberCategoryLabel(member?.USER_POSITION || member?.position || ''),
+  ).trim()
   const kafedra = toNewUzbekLatin(member?.kafedra ?? member?.DATA2 ?? '').trim()
   const expiry = formatExpiry(member?.LIB_USE_LDATE || member?.expiryYyyymmdd || '')
   const names = splitUserName(userName)

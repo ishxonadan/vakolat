@@ -72,8 +72,19 @@ export function resolveMemberCategoryLabel(value, categories = FALLBACK) {
   const raw = String(value || "").trim()
   if (!raw) return ""
   const code = /^\d+$/.test(raw) && raw.length <= 4 ? raw.padStart(4, "0") : raw
-  const match = categories.find((row) => row.value === raw || row.value === code || row.label === raw)
-  return match?.label || raw
+  const lists = [categories, FALLBACK]
+  for (const list of lists) {
+    if (!Array.isArray(list) || !list.length) continue
+    const match = list.find((row) => {
+      const value = String(row?.value ?? row?.code ?? "").trim()
+      const label = String(row?.label ?? row?.name ?? "").trim()
+      return value === raw || value === code || label === raw
+    })
+    if (match) {
+      return String(match.label ?? match.name ?? "").trim() || raw
+    }
+  }
+  return raw
 }
 
 export function normalizeMemberCategoryValue(value, categories = FALLBACK) {

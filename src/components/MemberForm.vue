@@ -670,11 +670,11 @@ const savedCard = computed(() => {
     userNo: String(member.USER_NO || userNo.value || '').trim(),
     cardNo: String(member.CARD_NO || '').trim(),
     userName: String(member.USER_NAME || userName.value || '').trim(),
-    // Dropdown/API may still hold the code (0001) after save; DB stores the name.
-    // Resolve to the label so the card never prints "0001".
+    // Dropdown keeps the code (0001); DB/sync may flip between code and name.
+    // Always print the human label (Talaba), never the raw code.
     position: resolveMemberCategoryLabel(
-      member.USER_POSITION || userPosition.value || '',
-      props.categories,
+      userPosition.value || member.USER_POSITION || '',
+      categoryOptions.value,
     ),
     kafedra: classCodeToKafedra(member.CLASS_CODE) ?? kafedra.value ?? '',
     photoSrc: photo,

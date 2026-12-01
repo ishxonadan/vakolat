@@ -1,4 +1,5 @@
 import { generateBarcode } from '@/utils/barcode'
+import { resolveMemberCategoryLabel } from '@/utils/memberCategories'
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -66,7 +67,7 @@ export function printMemberCard(member) {
   const userNo = String(member?.userNo || '').trim()
   const cardNo = String(member?.cardNo || '').trim() || userNo
   const names = splitUserName(member?.userName)
-  const position = toNewUzbekLatin(member?.position).trim()
+  const position = toNewUzbekLatin(resolveMemberCategoryLabel(member?.position)).trim()
   const kafedra = toNewUzbekLatin(member?.kafedra).trim()
   const expiry = formatExpiry(member?.expiryYyyymmdd)
   const photoSrc = normalizePhotoSrc(member?.photoSrc)
