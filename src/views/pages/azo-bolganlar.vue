@@ -276,7 +276,14 @@ const saveMember = async (updatedMember) => {
       newMemberAwaitingUznelSync.value = true
     }
 
-    selectedMember.value = { ...updatedMember }
+    selectedMember.value = {
+      ...updatedMember,
+      // Server stores the category name; keep the open dialog in sync so print
+      // does not keep showing the raw code (e.g. 0001) until reopen.
+      USER_POSITION: categories.value.find(
+        (row) => row.value === updatedMember.USER_POSITION || row.label === updatedMember.USER_POSITION,
+      )?.label || updatedMember.USER_POSITION,
+    }
     uznelSyncEnabled.value = true
     fetchMembers()
   } catch (error) {

@@ -467,6 +467,7 @@ import {
   classCodeToKafedra,
   normalizeMemberCategoryValue,
   resolveKafedraForCategory,
+  resolveMemberCategoryLabel,
   toClassCode,
 } from '@/utils/memberCategories'
 import { printMemberCard } from '@/utils/printMemberCard'
@@ -669,7 +670,12 @@ const savedCard = computed(() => {
     userNo: String(member.USER_NO || userNo.value || '').trim(),
     cardNo: String(member.CARD_NO || '').trim(),
     userName: String(member.USER_NAME || userName.value || '').trim(),
-    position: String(member.USER_POSITION || userPosition.value || '').trim(),
+    // Dropdown/API may still hold the code (0001) after save; DB stores the name.
+    // Resolve to the label so the card never prints "0001".
+    position: resolveMemberCategoryLabel(
+      member.USER_POSITION || userPosition.value || '',
+      props.categories,
+    ),
     kafedra: classCodeToKafedra(member.CLASS_CODE) ?? kafedra.value ?? '',
     photoSrc: photo,
     expiryYyyymmdd: expiry,
