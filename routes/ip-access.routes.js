@@ -209,21 +209,48 @@ module.exports = (diss) => {
       .replace(/^_+|_+$/g, "")
       .slice(0, 40) || "mijoz"
 
-  const computeIpAccessStatistics = async ({ from, to, includeInactive = false, ipId = null }) => {
-    const { rangeStart, rangeEnd } = resolveStatisticsDateRange({ from, to })
-
-    const ipFilter = includeInactive ? {} : { active: "true" }
-    if (ipId) {
-      if (!mongoose.Types.ObjectId.isValid(ipId)) {
+  const normalizeIpIds = ({ ipId = null, ipIds = null } = {}) => {
+    const raw = []
+    if (ipId) raw.push(ipId)
+    if (Array.isArray(ipIds)) {
+      raw.push(...ipIds)
+    } else if (typeof ipIds === "string" && ipIds.trim()) {
+      raw.push(...ipIds.split(/[,\s]+/))
+    }
+    const unique = [...new Set(raw.map((value) => String(value || "").trim()).filter(Boolean))]
+    for (const id of unique) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
         const error = new Error("INVALID_IP_ID")
         error.status = 400
         throw error
       }
-      ipFilter._id = ipId
+    }
+    return unique
+  }
+
+  const computeIpAccessStatistics = async ({
+    from,
+    to,
+    includeInactive = false,
+    ipId = null,
+    ipIds = null,
+  }) => {
+    const { rangeStart, rangeEnd } = resolveStatisticsDateRange({ from, to })
+    const selectedIds = normalizeIpIds({ ipId, ipIds })
+
+    const ipFilter = {}
+    // Explicit selection always includes those records; otherwise default to active only.
+    if (!selectedIds.length && !includeInactive) {
+      ipFilter.active = "true"
+    }
+    if (selectedIds.length === 1) {
+      ipFilter._id = selectedIds[0]
+    } else if (selectedIds.length > 1) {
+      ipFilter._id = { $in: selectedIds }
     }
 
     const ipDocs = await IP.find(ipFilter).sort({ description: 1 }).lean()
-    if (ipId && ipDocs.length === 0) {
+    if (selectedIds.length && ipDocs.length === 0) {
       const error = new Error("IP_NOT_FOUND")
       error.status = 404
       throw error
@@ -418,9 +445,10 @@ module.exports = (diss) => {
       (a, b) => b.totalRequests - a.totalRequests || a.description.localeCompare(b.description, "uz"),
     )
 
-    const selected = ipId ? customerRows[0] || null : null
+    const selected = selectedIds.length === 1 ? customerRows[0] || null : null
+    const isGroupSelection = selectedIds.length > 1
 
-    const summarySource = selected ? [selected] : customerRows
+    const summarySource = selectedIds.length ? customerRows : customerRows
     const summary = summarySource.reduce(
       (acc, row) => {
         acc.totalRequests += row.totalRequests
@@ -450,6 +478,8 @@ module.exports = (diss) => {
       to: rangeEnd.toISOString(),
       includeInactive: Boolean(includeInactive),
       ipId: selected ? selected._id : null,
+      ipIds: selectedIds,
+      isGroupSelection,
       customer: selected,
       summary,
       customers: customerRows.map((row) => ({
@@ -469,7 +499,7 @@ module.exports = (diss) => {
       })),
       addresses: selected ? selected.addresses : [],
       directions: selected ? selected.directions : [],
-      reports: ipId ? (selected ? [selected] : []) : customerRows,
+      reports: selectedIds.length ? customerRows : customerRows,
     }
   }
 
@@ -638,12 +668,98 @@ module.exports = (diss) => {
     })
   }
 
+  const writeGroupSummarySheet = (workbook, stats, reports) => {
+    const sheet = workbook.addWorksheet("Guruh jami", {
+      views: [{ state: "frozen", ySplit: 7 }],
+    })
+    const headerPairs = [
+      ["Hisobot nomi:", "IP mijozlar guruhi — umumiy foydalanish hisoboti"],
+      ["Filtrlar:", `Tanlangan mijozlar: ${reports.length} ta`],
+      ["Hisobot atributlari:", "Har bir mijoz alohida varaqda; bu varaq guruh jami"],
+      ["Yaratilgan sana:", formatYmd(new Date())],
+      ["Hisobot davri:", `${formatYmd(stats.from)} — ${formatYmd(stats.to)}`],
+    ]
+    headerPairs.forEach(([label, value], index) => {
+      const row = sheet.getRow(index + 1)
+      row.getCell(1).value = label
+      row.getCell(1).font = { bold: true }
+      row.getCell(2).value = value
+    })
+
+    const tableHeaderRow = 7
+    const columns = [
+      { header: "Mijoz / tashkilot", width: 36 },
+      { header: "IP diapazoni", width: 28 },
+      { header: "Sessiyalar", width: 12 },
+      { header: "Jami so'rovlar", width: 14 },
+      { header: "Annotatsiya", width: 14 },
+      { header: "To'liq matn", width: 14 },
+      { header: "Yuklab olishlar", width: 14 },
+      { header: "Unikal hujjatlar", width: 16 },
+    ]
+    columns.forEach((col, idx) => {
+      sheet.getColumn(idx + 1).width = col.width
+      const cell = sheet.getRow(tableHeaderRow).getCell(idx + 1)
+      cell.value = col.header
+      styleHeaderCell(cell)
+    })
+
+    let rowIndex = tableHeaderRow + 1
+    for (const customer of reports) {
+      const row = sheet.getRow(rowIndex)
+      row.getCell(1).value = customer.description
+      row.getCell(2).value = customer.ipRange
+      row.getCell(3).value = customer.sessions
+      row.getCell(4).value = customer.totalRequests
+      row.getCell(5).value = customer.abstractRequests
+      row.getCell(6).value = customer.fullTextViews
+      row.getCell(7).value = customer.downloads
+      row.getCell(8).value = customer.uniqueDocuments
+      rowIndex += 1
+    }
+
+    const totals = reports.reduce(
+      (acc, row) => {
+        acc.sessions += row.sessions
+        acc.totalRequests += row.totalRequests
+        acc.abstractRequests += row.abstractRequests
+        acc.fullTextViews += row.fullTextViews
+        acc.downloads += row.downloads
+        acc.uniqueDocuments += row.uniqueDocuments
+        return acc
+      },
+      {
+        sessions: 0,
+        totalRequests: 0,
+        abstractRequests: 0,
+        fullTextViews: 0,
+        downloads: 0,
+        uniqueDocuments: 0,
+      },
+    )
+    const totalsRow = sheet.getRow(rowIndex)
+    totalsRow.getCell(1).value = "JAMI"
+    totalsRow.getCell(1).font = { bold: true }
+    totalsRow.getCell(3).value = totals.sessions
+    totalsRow.getCell(4).value = totals.totalRequests
+    totalsRow.getCell(5).value = totals.abstractRequests
+    totalsRow.getCell(6).value = totals.fullTextViews
+    totalsRow.getCell(7).value = totals.downloads
+    totalsRow.getCell(8).value = totals.uniqueDocuments
+    ;[3, 4, 5, 6, 7, 8].forEach((col) => {
+      totalsRow.getCell(col).font = { bold: true }
+    })
+  }
+
   const buildExcelWorkbook = async (stats) => {
     const workbook = new ExcelJS.Workbook()
     workbook.creator = "Vakolat"
     workbook.created = new Date()
-    const usedNames = new Set()
+    const usedNames = new Set(["guruh jami"])
     const reports = stats.reports || []
+    if (reports.length > 1) {
+      writeGroupSummarySheet(workbook, stats, reports)
+    }
     for (const customer of reports) {
       writeCustomerReportSheets(workbook, stats, customer, usedNames)
     }
@@ -666,12 +782,15 @@ module.exports = (diss) => {
         to: req.query.to,
         includeInactive,
         ipId: req.query.ipId || null,
+        ipIds: req.query.ipIds || null,
       })
       res.json({
         success: true,
         from: stats.from,
         to: stats.to,
         ipId: stats.ipId,
+        ipIds: stats.ipIds,
+        isGroupSelection: stats.isGroupSelection,
         customer: stats.customer
           ? {
               _id: stats.customer._id,
@@ -704,24 +823,30 @@ module.exports = (diss) => {
       const includeInactive =
         String(req.query.includeInactive || "").toLowerCase() === "true" ||
         req.query.includeInactive === "1"
-      const ipId = req.query.ipId || null
-      if (!ipId) {
+      const selectedIds = normalizeIpIds({
+        ipId: req.query.ipId || null,
+        ipIds: req.query.ipIds || null,
+      })
+      if (!selectedIds.length) {
         return res.status(400).json({
           success: false,
-          message: "Excel eksporti uchun IP mijozini tanlang (ipId)",
+          message: "Excel eksporti uchun kamida bitta IP mijozini tanlang",
         })
       }
       const stats = await computeIpAccessStatistics({
         from: req.query.from,
         to: req.query.to,
         includeInactive,
-        ipId,
+        ipIds: selectedIds,
       })
       const workbook = await buildExcelWorkbook(stats)
       const runDate = formatYmd(new Date()).replace(/-/g, "")
       const fromPart = formatYmd(stats.from).replace(/-/g, "")
       const toPart = formatYmd(stats.to).replace(/-/g, "")
-      const org = slugifyForFilename(stats.customer?.description)
+      const org =
+        selectedIds.length === 1
+          ? slugifyForFilename(stats.customer?.description || stats.reports?.[0]?.description)
+          : `Guruh_${selectedIds.length}`
       const filename = `IP_Foydalanish_Hisoboti_${org}_${runDate}_${fromPart}_${toPart}.xlsx`
 
       res.setHeader(

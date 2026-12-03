@@ -13,6 +13,7 @@ const exporting = ref(false)
 const periodPreset = ref("year_to_date")
 const customRange = ref(null)
 const selectedIpId = ref(route.query.ipId ? String(route.query.ipId) : null)
+const selectedCustomers = ref([])
 
 const stats = ref({
   from: null,
@@ -101,30 +102,131 @@ const selectedCustomerLabel = computed(() => {
   return found?.description || null
 })
 
+const selectedGroupIds = computed(() =>
+  (selectedCustomers.value || []).map((row) => row._id).filter(Boolean),
+)
+
+const selectedGroupSummary = computed(() => {
+  const rows = selectedCustomers.value || []
+  return rows.reduce(
+    (acc, row) => {
+      acc.count += 1
+      acc.totalRequests += Number(row.totalRequests || 0)
+      acc.downloads += Number(row.downloads || 0)
+      acc.sessions += Number(row.sessions || 0)
+      acc.abstractRequests += Number(row.abstractRequests || 0)
+      acc.fullTextViews += Number(row.fullTextViews || 0)
+      return acc
+    },
+    {
+      count: 0,
+      totalRequests: 0,
+      downloads: 0,
+      sessions: 0,
+      abstractRequests: 0,
+      fullTextViews: 0,
+    },
+  )
+})
+
+const canExportExcel = computed(() => {
+  if (selectedIpId.value) return true
+  return selectedGroupIds.value.length > 0
+})
+
+const exportButtonLabel = computed(() => {
+  if (selectedIpId.value) return "Excel yuklab olish"
+  const count = selectedGroupIds.value.length
+  if (count > 1) return `Excel (guruh: ${count})`
+  if (count === 1) return "Excel yuklab olish"
+  return "Excel yuklab olish"
+})
+
 const statCards = computed(() => {
-  if (!selectedIpId.value) {
+  if (selectedIpId.value) {
     return [
       {
-        key: "activeCustomers",
-        title: "Faol mijozlar",
-        value: stats.value.summary.activeCustomers,
-        hint: `Jami mijozlar: ${formatNumber(stats.value.summary.customerCount)}`,
-        icon: "pi pi-building",
-        color: "#0ea5e9",
+        key: "sessions",
+        title: "Sessiyalar",
+        value: stats.value.summary.sessions,
+        hint: "Kunlik faollik",
+        icon: "pi pi-calendar",
+        color: "#6366f1",
       },
       {
         key: "totalRequests",
         title: "Jami so'rovlar",
         value: stats.value.summary.totalRequests,
-        hint: "Barcha tanlangan mijozlar",
+        hint: "Shu mijoz bo'yicha",
         icon: "pi pi-bolt",
         color: "var(--primary-color)",
+      },
+      {
+        key: "abstractRequests",
+        title: "Annotatsiya so'rovlari",
+        value: stats.value.summary.abstractRequests,
+        hint: "Preview ko'rishlar",
+        icon: "pi pi-eye",
+        color: "#14b8a6",
+      },
+      {
+        key: "fullTextViews",
+        title: "To'liq matn ko'rishlar",
+        value: stats.value.summary.fullTextViews,
+        hint: "Sahifa ko'rishlari",
+        icon: "pi pi-book",
+        color: "#3b82f6",
       },
       {
         key: "downloads",
         title: "Yuklab olishlar",
         value: stats.value.summary.downloads,
-        hint: "Umumiy ko'rsatkich",
+        hint: "Shu mijoz bo'yicha",
+        icon: "pi pi-download",
+        color: "#ef4444",
+      },
+      {
+        key: "uniqueDocuments",
+        title: "Unikal hujjatlar",
+        value: stats.value.summary.uniqueDocuments,
+        hint: "Shu mijoz bo'yicha",
+        icon: "pi pi-file",
+        color: "#8b5cf6",
+      },
+    ]
+  }
+
+  if (selectedGroupIds.value.length > 0) {
+    return [
+      {
+        key: "groupCount",
+        title: "Tanlangan mijozlar",
+        value: selectedGroupSummary.value.count,
+        hint: "Guruh eksporti uchun",
+        icon: "pi pi-check-square",
+        color: "#0ea5e9",
+      },
+      {
+        key: "totalRequests",
+        title: "Jami so'rovlar",
+        value: selectedGroupSummary.value.totalRequests,
+        hint: "Tanlangan guruh",
+        icon: "pi pi-bolt",
+        color: "var(--primary-color)",
+      },
+      {
+        key: "sessions",
+        title: "Sessiyalar",
+        value: selectedGroupSummary.value.sessions,
+        hint: "Tanlangan guruh",
+        icon: "pi pi-calendar",
+        color: "#6366f1",
+      },
+      {
+        key: "downloads",
+        title: "Yuklab olishlar",
+        value: selectedGroupSummary.value.downloads,
+        hint: "Tanlangan guruh",
         icon: "pi pi-download",
         color: "#ef4444",
       },
@@ -133,52 +235,28 @@ const statCards = computed(() => {
 
   return [
     {
-      key: "sessions",
-      title: "Sessiyalar",
-      value: stats.value.summary.sessions,
-      hint: "Kunlik faollik",
-      icon: "pi pi-calendar",
-      color: "#6366f1",
+      key: "activeCustomers",
+      title: "Faol mijozlar",
+      value: stats.value.summary.activeCustomers,
+      hint: `Jami mijozlar: ${formatNumber(stats.value.summary.customerCount)}`,
+      icon: "pi pi-building",
+      color: "#0ea5e9",
     },
     {
       key: "totalRequests",
       title: "Jami so'rovlar",
       value: stats.value.summary.totalRequests,
-      hint: "Shu mijoz bo'yicha",
+      hint: "Barcha mijozlar",
       icon: "pi pi-bolt",
       color: "var(--primary-color)",
-    },
-    {
-      key: "abstractRequests",
-      title: "Annotatsiya so'rovlari",
-      value: stats.value.summary.abstractRequests,
-      hint: "Preview ko'rishlar",
-      icon: "pi pi-eye",
-      color: "#14b8a6",
-    },
-    {
-      key: "fullTextViews",
-      title: "To'liq matn ko'rishlar",
-      value: stats.value.summary.fullTextViews,
-      hint: "Sahifa ko'rishlari",
-      icon: "pi pi-book",
-      color: "#3b82f6",
     },
     {
       key: "downloads",
       title: "Yuklab olishlar",
       value: stats.value.summary.downloads,
-      hint: "Shu mijoz bo'yicha",
+      hint: "Umumiy ko'rsatkich",
       icon: "pi pi-download",
       color: "#ef4444",
-    },
-    {
-      key: "uniqueDocuments",
-      title: "Unikal hujjatlar",
-      value: stats.value.summary.uniqueDocuments,
-      hint: "Shu mijoz bo'yicha",
-      icon: "pi pi-file",
-      color: "#8b5cf6",
     },
   ]
 })
@@ -234,6 +312,11 @@ const loadStatistics = async ({ from, to, ipId } = {}) => {
       addresses: Array.isArray(data?.addresses) ? data.addresses : [],
       directions: Array.isArray(data?.directions) ? data.directions : [],
     }
+
+    if (!resolvedIpId) {
+      const selectedIdSet = new Set(selectedGroupIds.value)
+      selectedCustomers.value = stats.value.customers.filter((row) => selectedIdSet.has(row._id))
+    }
   } catch (error) {
     toast.add({
       severity: "error",
@@ -271,6 +354,7 @@ const applyCustomRange = async () => {
 
 const selectCustomer = async (ipId) => {
   selectedIpId.value = ipId
+  selectedCustomers.value = []
   syncIpIdQuery(ipId)
   const params = currentRangeParams()
   await loadStatistics({
@@ -291,39 +375,56 @@ const clearCustomer = async () => {
   })
 }
 
+const clearGroupSelection = () => {
+  selectedCustomers.value = []
+}
+
+const downloadBlobFile = (blob, filename) => {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 const exportExcel = async () => {
-  if (!selectedIpId.value) {
+  const params = currentRangeParams()
+  let exportParams = {
+    from: params.from,
+    to: params.to,
+  }
+
+  if (selectedIpId.value) {
+    exportParams.ipId = selectedIpId.value
+  } else if (selectedGroupIds.value.length > 0) {
+    exportParams.ipIds = selectedGroupIds.value.join(",")
+  } else {
     toast.add({
       severity: "warn",
       summary: "Ogohlantirish",
-      detail: "Avval IP mijozini tanlang — hisobot har bir IP uchun alohida",
+      detail: "Excel uchun checkbox orqali kamida bitta IP tanlang",
       life: 3000,
     })
     return
   }
+
   try {
     exporting.value = true
-    const params = currentRangeParams()
     const { blob, filename } = await apiService.download("/ip-access/statistics/export", {
-      params: {
-        from: params.from,
-        to: params.to,
-        ipId: selectedIpId.value,
-      },
+      params: exportParams,
       filename: "IP_Foydalanish_Hisoboti.xlsx",
     })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
+    downloadBlobFile(blob, filename)
     toast.add({
       severity: "success",
       summary: "Eksport",
-      detail: "Shu IP uchun Excel hisobot yuklab olindi",
+      detail:
+        selectedGroupIds.value.length > 1 && !selectedIpId.value
+          ? `${selectedGroupIds.value.length} ta IP uchun guruh hisoboti yuklandi`
+          : "Excel hisobot yuklab olindi",
       life: 2500,
     })
   } catch (error) {
@@ -349,6 +450,7 @@ watch(
     const next = value ? String(value) : null
     if (next === selectedIpId.value) return
     selectedIpId.value = next
+    if (next) selectedCustomers.value = []
     const params = currentRangeParams()
     await loadStatistics({
       from: params.from,
@@ -379,7 +481,7 @@ onMounted(async () => {
           <h1 class="text-xl font-semibold m-0">IP ruxsat statistikasi</h1>
         </div>
         <p class="text-sm text-color-secondary mt-0 mb-0">
-          Har bir IP mijoz uchun alohida hisobot. Avval mijozni tanlang, so‘ng Excel yuklang.
+          Checkbox bilan bir nechta IP ni guruhlab Excel yuklang; yoki bitta mijozni ochib alohida ko‘ring.
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
@@ -388,6 +490,11 @@ onMounted(async () => {
           v-if="selectedCustomerLabel"
           severity="info"
           :value="selectedCustomerLabel"
+        />
+        <Tag
+          v-else-if="selectedGroupIds.length"
+          severity="info"
+          :value="`Guruh: ${selectedGroupIds.length} ta`"
         />
         <Button
           v-if="selectedIpId"
@@ -399,11 +506,20 @@ onMounted(async () => {
           @click="clearCustomer"
         />
         <Button
-          label="Excel yuklab olish"
+          v-if="!selectedIpId && selectedGroupIds.length"
+          label="Tanlovni tozalash"
+          icon="pi pi-times"
+          severity="secondary"
+          outlined
+          :disabled="loading || exporting"
+          @click="clearGroupSelection"
+        />
+        <Button
+          :label="exportButtonLabel"
           icon="pi pi-file-excel"
           severity="success"
           :loading="exporting"
-          :disabled="loading || !selectedIpId"
+          :disabled="loading || !canExportExcel"
           @click="exportExcel"
         />
       </div>
@@ -462,10 +578,21 @@ onMounted(async () => {
 
     <div v-if="!selectedIpId" class="card mb-5">
       <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
-        <h2 class="text-lg font-semibold m-0">IP mijozni tanlang</h2>
-        <span class="text-sm text-color-secondary">{{ formatNumber(stats.customers.length) }} ta</span>
+        <div>
+          <h2 class="text-lg font-semibold m-0">IP mijozlar</h2>
+          <p class="text-sm text-color-secondary m-0 mt-1">
+            Guruh uchun checkbox belgilang, bitta mijoz uchun «Ochish» ni bosing.
+          </p>
+        </div>
+        <span class="text-sm text-color-secondary">
+          {{ formatNumber(stats.customers.length) }} ta
+          <template v-if="selectedGroupIds.length">
+            · tanlangan {{ formatNumber(selectedGroupIds.length) }}
+          </template>
+        </span>
       </div>
       <DataTable
+        v-model:selection="selectedCustomers"
         :value="stats.customers"
         :loading="loading"
         dataKey="_id"
@@ -475,9 +602,8 @@ onMounted(async () => {
         paginator
         :rows="25"
         :rowsPerPageOptions="[10, 25, 50, 100]"
-        selectionMode="single"
-        @row-click="(event) => selectCustomer(event.data._id)"
       >
+        <Column selectionMode="multiple" headerStyle="width: 3rem" />
         <Column field="description" header="Mijoz / tashkilot" sortable style="min-width: 14rem" />
         <Column field="ipRange" header="IP diapazoni" sortable style="min-width: 12rem">
           <template #body="{ data }">
