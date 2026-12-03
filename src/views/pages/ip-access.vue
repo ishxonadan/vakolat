@@ -2,15 +2,24 @@
   <div class="ip-access-container">
     <Toast />
     
-    <div class="flex justify-between items-center p-4 bg-white dark:bg-zinc-800 shadow-md rounded-lg mb-5">
+    <div class="flex justify-between items-center p-4 bg-white dark:bg-zinc-800 shadow-md rounded-lg mb-5 gap-3 flex-wrap">
       <h1 class="text-xl font-semibold text-gray-900 dark:text-white m-0">To'liq matnga ruxsat (IP manzillar)</h1>
-      <button 
-        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg shadow transition-all flex items-center gap-2" 
-        @click="openAddDialog"
-      >
-        <i class="pi pi-plus"></i>
-        Yangi IP qo'shish
-      </button>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button
+          class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg shadow transition-all flex items-center gap-2"
+          @click="goToStatistics"
+        >
+          <i class="pi pi-chart-bar"></i>
+          Statistika
+        </button>
+        <button 
+          class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg shadow transition-all flex items-center gap-2" 
+          @click="openAddDialog"
+        >
+          <i class="pi pi-plus"></i>
+          Yangi IP qo'shish
+        </button>
+      </div>
     </div>
     
     <div class="card">
@@ -234,6 +243,7 @@
 
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import Toast from 'primevue/toast'
 import DataTable from 'primevue/datatable'
@@ -251,6 +261,11 @@ import apiService from '@/service/api.service'
 import { pageSize, ROWS_PER_PAGE_OPTIONS } from '@/service/pagination.service'
 
 const toast = useToast()
+const router = useRouter()
+
+const goToStatistics = () => {
+  router.push('/diss/ip-access/statistics')
+}
 
 // State
 const ips = ref([])

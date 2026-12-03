@@ -25,6 +25,7 @@
     "cors": "^2.8.5",
     "docx": "^8.5.0",
     "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
     "express": "^4.21.0",
     "express-validator": "^7.2.0",
     "face-api.js": "^0.20.0",

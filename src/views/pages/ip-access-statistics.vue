@@ -1,0 +1,472 @@
+<script setup>
+import { computed, onMounted, ref, watch } from "vue"
+import { useRouter } from "vue-router"
+import { useToast } from "primevue/usetoast"
+import apiService from "@/service/api.service"
+
+const toast = useToast()
+const router = useRouter()
+
+const loading = ref(false)
+const exporting = ref(false)
+const periodPreset = ref("year_to_date")
+const customRange = ref(null)
+const stats = ref({
+  from: null,
+  to: null,
+  summary: {
+    customerCount: 0,
+    activeCustomers: 0,
+    sessions: 0,
+    totalRequests: 0,
+    abstractRequests: 0,
+    fullTextViews: 0,
+    downloads: 0,
+    uniqueDocuments: 0,
+    searchQueries: 0,
+  },
+  customers: [],
+  directions: [],
+})
+
+const periodOptions = [
+  { label: "1-yanvardan hozirgacha", value: "year_to_date" },
+  { label: "1-chorak (1-yanvar - 31-mart)", value: "q1" },
+  { label: "2-chorak (1-aprel - 30-iyun)", value: "q2" },
+  { label: "3-chorak (1-iyul - 30-sentabr)", value: "q3" },
+  { label: "Yillik (1-yanvar - 31-dekabr)", value: "yearly" },
+  { label: "Tanlash", value: "custom" },
+]
+
+const pad2 = (value) => String(value).padStart(2, "0")
+const formatDateToYmd = (value) => {
+  const date = new Date(value)
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+}
+const formatDateDisplay = (value) => {
+  if (!value) return "-"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "-"
+  return date.toLocaleDateString("uz-UZ")
+}
+const formatNumber = (value) => Number(value || 0).toLocaleString("uz-UZ")
+
+const getPresetRange = (preset) => {
+  const now = new Date()
+  const year = now.getFullYear()
+  const yearStart = new Date(year, 0, 1)
+
+  if (preset === "q1") return { from: yearStart, to: new Date(year, 2, 31) }
+  if (preset === "q2") return { from: new Date(year, 3, 1), to: new Date(year, 5, 30) }
+  if (preset === "q3") return { from: new Date(year, 6, 1), to: new Date(year, 8, 30) }
+  if (preset === "yearly") return { from: yearStart, to: new Date(year, 11, 31) }
+  return { from: yearStart, to: now }
+}
+
+const activePeriodLabel = computed(() => {
+  const presetLabel = periodOptions.find((option) => option.value === periodPreset.value)?.label
+  if (periodPreset.value !== "custom" && presetLabel) {
+    return presetLabel
+  }
+  const from = formatDateDisplay(stats.value.from)
+  const to = formatDateDisplay(stats.value.to)
+  return `${from} - ${to}`
+})
+
+const isPeriodOptionDisabled = (value) => {
+  const now = new Date()
+  const year = now.getFullYear()
+  if (value === "q1") return now < new Date(year, 3, 1)
+  if (value === "q2") return now < new Date(year, 6, 1)
+  if (value === "q3") return now < new Date(year, 9, 1)
+  if (value === "yearly") return now < new Date(year, 11, 1)
+  return false
+}
+
+const presetButtons = computed(() =>
+  periodOptions.map((option) => ({
+    ...option,
+    disabled: isPeriodOptionDisabled(option.value),
+  })),
+)
+
+const statCards = computed(() => [
+  {
+    key: "activeCustomers",
+    title: "Faol mijozlar",
+    value: stats.value.summary.activeCustomers,
+    hint: `Jami mijozlar: ${formatNumber(stats.value.summary.customerCount)}`,
+    icon: "pi pi-building",
+    color: "#0ea5e9",
+  },
+  {
+    key: "sessions",
+    title: "Sessiyalar",
+    value: stats.value.summary.sessions,
+    hint: "Kunlik faollik (IP mijozlar)",
+    icon: "pi pi-calendar",
+    color: "#6366f1",
+  },
+  {
+    key: "totalRequests",
+    title: "Jami so'rovlar",
+    value: stats.value.summary.totalRequests,
+    hint: "Tanlangan davr bo'yicha",
+    icon: "pi pi-bolt",
+    color: "var(--primary-color)",
+  },
+  {
+    key: "abstractRequests",
+    title: "Annotatsiya so'rovlari",
+    value: stats.value.summary.abstractRequests,
+    hint: "Preview ko'rishlar",
+    icon: "pi pi-eye",
+    color: "#14b8a6",
+  },
+  {
+    key: "fullTextViews",
+    title: "To'liq matn ko'rishlar",
+    value: stats.value.summary.fullTextViews,
+    hint: "Sahifa ko'rishlari",
+    icon: "pi pi-book",
+    color: "#3b82f6",
+  },
+  {
+    key: "downloads",
+    title: "Yuklab olishlar",
+    value: stats.value.summary.downloads,
+    hint: "Tanlangan davr bo'yicha",
+    icon: "pi pi-download",
+    color: "#ef4444",
+  },
+  {
+    key: "uniqueDocuments",
+    title: "Unikal hujjatlar",
+    value: stats.value.summary.uniqueDocuments,
+    hint: "Mijozlar bo'yicha yig'indi",
+    icon: "pi pi-file",
+    color: "#8b5cf6",
+  },
+  {
+    key: "searchQueries",
+    title: "Global qidiruvlar",
+    value: stats.value.summary.searchQueries,
+    hint: "IP bog'lanmagan (umumiy)",
+    icon: "pi pi-search",
+    color: "#f59e0b",
+  },
+])
+
+const loadStatistics = async ({ from, to } = {}) => {
+  try {
+    loading.value = true
+    const data = await apiService.get("/ip-access/statistics", {
+      params: {
+        from: from ? formatDateToYmd(from) : undefined,
+        to: to ? formatDateToYmd(to) : undefined,
+      },
+    })
+    stats.value = {
+      from: data?.from || null,
+      to: data?.to || null,
+      summary: {
+        customerCount: Number(data?.summary?.customerCount || 0),
+        activeCustomers: Number(data?.summary?.activeCustomers || 0),
+        sessions: Number(data?.summary?.sessions || 0),
+        totalRequests: Number(data?.summary?.totalRequests || 0),
+        abstractRequests: Number(data?.summary?.abstractRequests || 0),
+        fullTextViews: Number(data?.summary?.fullTextViews || 0),
+        downloads: Number(data?.summary?.downloads || 0),
+        uniqueDocuments: Number(data?.summary?.uniqueDocuments || 0),
+        searchQueries: Number(data?.summary?.searchQueries || 0),
+      },
+      customers: Array.isArray(data?.customers) ? data.customers : [],
+      directions: Array.isArray(data?.directions) ? data.directions : [],
+    }
+  } catch (error) {
+    toast.add({
+      severity: "error",
+      summary: "Xato",
+      detail: error.message || "Statistikani yuklab bo'lmadi",
+      life: 3000,
+    })
+  } finally {
+    loading.value = false
+  }
+}
+
+const loadPresetStatistics = async () => {
+  const range = getPresetRange(periodPreset.value)
+  await loadStatistics(range)
+}
+
+const applyCustomRange = async () => {
+  const values = Array.isArray(customRange.value) ? customRange.value : []
+  if (values.length < 2 || !values[0] || !values[1]) {
+    toast.add({
+      severity: "warn",
+      summary: "Ogohlantirish",
+      detail: "Tanlash davri uchun boshlanish va tugash sanasini tanlang",
+      life: 3000,
+    })
+    return
+  }
+  const first = new Date(values[0])
+  const second = new Date(values[1])
+  const from = first <= second ? first : second
+  const to = first <= second ? second : first
+  await loadStatistics({ from, to })
+}
+
+const exportExcel = async () => {
+  try {
+    exporting.value = true
+    const from = stats.value.from ? formatDateToYmd(stats.value.from) : undefined
+    const to = stats.value.to ? formatDateToYmd(stats.value.to) : undefined
+    const { blob, filename } = await apiService.download("/ip-access/statistics/export", {
+      params: { from, to },
+      filename: "IP_Foydalanish_Hisoboti.xlsx",
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    toast.add({
+      severity: "success",
+      summary: "Eksport",
+      detail: "Excel hisobot yuklab olindi",
+      life: 2500,
+    })
+  } catch (error) {
+    toast.add({
+      severity: "error",
+      summary: "Xato",
+      detail: error.message || "Excel eksportida xatolik",
+      life: 3000,
+    })
+  } finally {
+    exporting.value = false
+  }
+}
+
+watch(periodPreset, async (value) => {
+  if (value === "custom") return
+  await loadPresetStatistics()
+})
+
+onMounted(async () => {
+  await loadPresetStatistics()
+})
+</script>
+
+<template>
+  <div class="ip-stats-page">
+    <div class="flex justify-between items-start mb-4 gap-3 flex-wrap">
+      <div>
+        <div class="flex items-center gap-2 mb-2">
+          <Button
+            icon="pi pi-arrow-left"
+            text
+            rounded
+            severity="secondary"
+            v-tooltip.top="'IP ruxsatlariga qaytish'"
+            @click="router.push('/diss/ip-access')"
+          />
+          <h1 class="text-xl font-semibold m-0">IP ruxsat statistikasi</h1>
+        </div>
+        <p class="text-sm text-color-secondary mt-0 mb-0">
+          Faol IP mijozlar bo'yicha o'qish, annotatsiya va yuklab olish ko'rsatkichlari.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <Tag severity="contrast" :value="`Davr: ${activePeriodLabel}`" />
+        <Button
+          label="Excel yuklab olish"
+          icon="pi pi-file-excel"
+          severity="success"
+          :loading="exporting"
+          :disabled="loading"
+          @click="exportExcel"
+        />
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mb-4">
+      <Button
+        v-for="option in presetButtons"
+        :key="option.value"
+        :label="option.label"
+        size="small"
+        :severity="periodPreset === option.value ? 'primary' : 'secondary'"
+        :outlined="periodPreset !== option.value"
+        :disabled="option.disabled"
+        @click="periodPreset = option.value"
+      />
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+      <Calendar
+        v-if="periodPreset === 'custom'"
+        v-model="customRange"
+        selectionMode="range"
+        dateFormat="dd.mm.yy"
+        showIcon
+        :manualInput="false"
+        placeholder="Tanlash davri"
+      />
+      <Button
+        v-if="periodPreset === 'custom'"
+        label="Tanlangan davrni qo'llash"
+        icon="pi pi-check"
+        severity="success"
+        :loading="loading"
+        @click="applyCustomRange"
+      />
+    </div>
+
+    <div class="ip-stats-grid mb-5">
+      <div
+        v-for="card in statCards"
+        :key="card.key"
+        class="ip-stat-card surface-50 dark:surface-900 border-1 surface-border rounded-xl p-4"
+      >
+        <div class="flex justify-between items-start gap-3 mb-3">
+          <h3 class="ip-stat-title m-0">{{ card.title }}</h3>
+          <i :class="card.icon" class="ip-stat-icon" :style="{ color: card.color }" />
+        </div>
+        <div class="ip-stat-number" :style="{ color: card.color }">
+          <span v-if="loading" class="pi pi-spin pi-spinner text-2xl" />
+          <span v-else>{{ formatNumber(card.value) }}</span>
+        </div>
+        <div class="ip-stat-meta">{{ card.hint }}</div>
+      </div>
+    </div>
+
+    <div class="card mb-5">
+      <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
+        <h2 class="text-lg font-semibold m-0">Mijozlar bo'yicha foydalanish</h2>
+        <span class="text-sm text-color-secondary">{{ formatNumber(stats.customers.length) }} ta mijoz</span>
+      </div>
+      <DataTable
+        :value="stats.customers"
+        :loading="loading"
+        dataKey="_id"
+        responsiveLayout="scroll"
+        sortField="totalRequests"
+        :sortOrder="-1"
+        paginator
+        :rows="25"
+        :rowsPerPageOptions="[10, 25, 50, 100]"
+        currentPageReportTemplate="{first} - {last} / {totalRecords}"
+        paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+      >
+        <Column field="description" header="Mijoz / tashkilot" sortable style="min-width: 14rem" />
+        <Column field="ipRange" header="IP diapazoni" sortable style="min-width: 12rem">
+          <template #body="{ data }">
+            <span class="font-mono text-sm">{{ data.ipRange }}</span>
+          </template>
+        </Column>
+        <Column field="sessions" header="Sessiyalar" sortable style="width: 7rem">
+          <template #body="{ data }">{{ formatNumber(data.sessions) }}</template>
+        </Column>
+        <Column field="totalRequests" header="Jami so'rovlar" sortable style="width: 8rem">
+          <template #body="{ data }">{{ formatNumber(data.totalRequests) }}</template>
+        </Column>
+        <Column field="abstractRequests" header="Annotatsiya" sortable style="width: 8rem">
+          <template #body="{ data }">{{ formatNumber(data.abstractRequests) }}</template>
+        </Column>
+        <Column field="fullTextViews" header="To'liq matn" sortable style="width: 8rem">
+          <template #body="{ data }">{{ formatNumber(data.fullTextViews) }}</template>
+        </Column>
+        <Column field="downloads" header="Yuklab olish" sortable style="width: 8rem">
+          <template #body="{ data }">{{ formatNumber(data.downloads) }}</template>
+        </Column>
+        <Column field="uniqueDocuments" header="Unikal hujjatlar" sortable style="width: 9rem">
+          <template #body="{ data }">{{ formatNumber(data.uniqueDocuments) }}</template>
+        </Column>
+        <template #empty>
+          <div class="text-center text-color-secondary py-4">Ma'lumot topilmadi</div>
+        </template>
+      </DataTable>
+    </div>
+
+    <div class="card">
+      <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
+        <h2 class="text-lg font-semibold m-0">Yo'nalishlar (razdel)</h2>
+        <span class="text-sm text-color-secondary">{{ formatNumber(stats.directions.length) }} ta</span>
+      </div>
+      <DataTable
+        :value="stats.directions"
+        :loading="loading"
+        dataKey="name"
+        responsiveLayout="scroll"
+        sortField="totalRequests"
+        :sortOrder="-1"
+        paginator
+        :rows="15"
+        :rowsPerPageOptions="[10, 15, 25, 50]"
+      >
+        <Column field="name" header="Yo'nalish" sortable style="min-width: 14rem" />
+        <Column field="totalRequests" header="Jami so'rovlar" sortable style="width: 9rem">
+          <template #body="{ data }">{{ formatNumber(data.totalRequests) }}</template>
+        </Column>
+        <Column field="abstractRequests" header="Annotatsiya" sortable style="width: 8rem">
+          <template #body="{ data }">{{ formatNumber(data.abstractRequests) }}</template>
+        </Column>
+        <Column field="fullTextViews" header="To'liq matn" sortable style="width: 8rem">
+          <template #body="{ data }">{{ formatNumber(data.fullTextViews) }}</template>
+        </Column>
+        <Column field="downloads" header="Yuklab olish" sortable style="width: 8rem">
+          <template #body="{ data }">{{ formatNumber(data.downloads) }}</template>
+        </Column>
+        <template #empty>
+          <div class="text-center text-color-secondary py-4">Ma'lumot topilmadi</div>
+        </template>
+      </DataTable>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.ip-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.ip-stat-card {
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow, 0 4px 12px rgba(0, 0, 0, 0.08));
+}
+
+.ip-stat-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-color);
+  line-height: 1.35;
+}
+
+.ip-stat-icon {
+  font-size: 1.15rem;
+  opacity: 0.9;
+}
+
+.ip-stat-number {
+  font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ip-stat-meta {
+  margin-top: 0.65rem;
+  font-size: 0.8rem;
+  color: var(--text-color-secondary);
+}
+</style>

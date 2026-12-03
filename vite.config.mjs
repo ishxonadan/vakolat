@@ -9,6 +9,8 @@ import { defineConfig } from 'vite';
 export default defineConfig({
     logLevel: 'error',
     server: {
+        // Windows often binds Vite to ::1 only; Express proxies via 127.0.0.1
+        host: '127.0.0.1',
         proxy: {
             '/api': {
                 target: 'http://localhost:7070',

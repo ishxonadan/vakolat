@@ -64,7 +64,19 @@ const router = createRouter({
           path: "diss/ip-access",
           name: "ip_access",
           component: () => import("@/views/pages/ip-access.vue"),
-          meta: { requiresAuth: true },
+          meta: {
+            requiresAuth: true,
+            permission: "manage_ip_access",
+          },
+        },
+        {
+          path: "diss/ip-access/statistics",
+          name: "ip_access_statistics",
+          component: () => import("@/views/pages/ip-access-statistics.vue"),
+          meta: {
+            requiresAuth: true,
+            permission: "manage_ip_access",
+          },
         },
         {
           path: "diss/statistics",

@@ -163,6 +163,12 @@ const menuItems = [
             to: '/diss/ip-access',
             requiredPermissions: ['manage_ip_access']
           },
+          {
+            label: "IP ruxsat statistikasi",
+            icon: 'pi pi-fw pi-chart-pie',
+            to: '/diss/ip-access/statistics',
+            requiredPermissions: ['manage_ip_access']
+          },
         ]
       },
       {
