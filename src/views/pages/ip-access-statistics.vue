@@ -1,19 +1,23 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
-import { useRouter } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
 import { useToast } from "primevue/usetoast"
 import apiService from "@/service/api.service"
 
 const toast = useToast()
 const router = useRouter()
+const route = useRoute()
 
 const loading = ref(false)
 const exporting = ref(false)
 const periodPreset = ref("year_to_date")
 const customRange = ref(null)
+const selectedIpId = ref(route.query.ipId ? String(route.query.ipId) : null)
+
 const stats = ref({
   from: null,
   to: null,
+  customer: null,
   summary: {
     customerCount: 0,
     activeCustomers: 0,
@@ -26,6 +30,7 @@ const stats = ref({
     searchQueries: 0,
   },
   customers: [],
+  addresses: [],
   directions: [],
 })
 
@@ -90,85 +95,130 @@ const presetButtons = computed(() =>
   })),
 )
 
-const statCards = computed(() => [
-  {
-    key: "activeCustomers",
-    title: "Faol mijozlar",
-    value: stats.value.summary.activeCustomers,
-    hint: `Jami mijozlar: ${formatNumber(stats.value.summary.customerCount)}`,
-    icon: "pi pi-building",
-    color: "#0ea5e9",
-  },
-  {
-    key: "sessions",
-    title: "Sessiyalar",
-    value: stats.value.summary.sessions,
-    hint: "Kunlik faollik (IP mijozlar)",
-    icon: "pi pi-calendar",
-    color: "#6366f1",
-  },
-  {
-    key: "totalRequests",
-    title: "Jami so'rovlar",
-    value: stats.value.summary.totalRequests,
-    hint: "Tanlangan davr bo'yicha",
-    icon: "pi pi-bolt",
-    color: "var(--primary-color)",
-  },
-  {
-    key: "abstractRequests",
-    title: "Annotatsiya so'rovlari",
-    value: stats.value.summary.abstractRequests,
-    hint: "Preview ko'rishlar",
-    icon: "pi pi-eye",
-    color: "#14b8a6",
-  },
-  {
-    key: "fullTextViews",
-    title: "To'liq matn ko'rishlar",
-    value: stats.value.summary.fullTextViews,
-    hint: "Sahifa ko'rishlari",
-    icon: "pi pi-book",
-    color: "#3b82f6",
-  },
-  {
-    key: "downloads",
-    title: "Yuklab olishlar",
-    value: stats.value.summary.downloads,
-    hint: "Tanlangan davr bo'yicha",
-    icon: "pi pi-download",
-    color: "#ef4444",
-  },
-  {
-    key: "uniqueDocuments",
-    title: "Unikal hujjatlar",
-    value: stats.value.summary.uniqueDocuments,
-    hint: "Mijozlar bo'yicha yig'indi",
-    icon: "pi pi-file",
-    color: "#8b5cf6",
-  },
-  {
-    key: "searchQueries",
-    title: "Global qidiruvlar",
-    value: stats.value.summary.searchQueries,
-    hint: "IP bog'lanmagan (umumiy)",
-    icon: "pi pi-search",
-    color: "#f59e0b",
-  },
-])
+const selectedCustomerLabel = computed(() => {
+  if (stats.value.customer?.description) return stats.value.customer.description
+  const found = stats.value.customers.find((row) => row._id === selectedIpId.value)
+  return found?.description || null
+})
 
-const loadStatistics = async ({ from, to } = {}) => {
+const statCards = computed(() => {
+  if (!selectedIpId.value) {
+    return [
+      {
+        key: "activeCustomers",
+        title: "Faol mijozlar",
+        value: stats.value.summary.activeCustomers,
+        hint: `Jami mijozlar: ${formatNumber(stats.value.summary.customerCount)}`,
+        icon: "pi pi-building",
+        color: "#0ea5e9",
+      },
+      {
+        key: "totalRequests",
+        title: "Jami so'rovlar",
+        value: stats.value.summary.totalRequests,
+        hint: "Barcha tanlangan mijozlar",
+        icon: "pi pi-bolt",
+        color: "var(--primary-color)",
+      },
+      {
+        key: "downloads",
+        title: "Yuklab olishlar",
+        value: stats.value.summary.downloads,
+        hint: "Umumiy ko'rsatkich",
+        icon: "pi pi-download",
+        color: "#ef4444",
+      },
+    ]
+  }
+
+  return [
+    {
+      key: "sessions",
+      title: "Sessiyalar",
+      value: stats.value.summary.sessions,
+      hint: "Kunlik faollik",
+      icon: "pi pi-calendar",
+      color: "#6366f1",
+    },
+    {
+      key: "totalRequests",
+      title: "Jami so'rovlar",
+      value: stats.value.summary.totalRequests,
+      hint: "Shu mijoz bo'yicha",
+      icon: "pi pi-bolt",
+      color: "var(--primary-color)",
+    },
+    {
+      key: "abstractRequests",
+      title: "Annotatsiya so'rovlari",
+      value: stats.value.summary.abstractRequests,
+      hint: "Preview ko'rishlar",
+      icon: "pi pi-eye",
+      color: "#14b8a6",
+    },
+    {
+      key: "fullTextViews",
+      title: "To'liq matn ko'rishlar",
+      value: stats.value.summary.fullTextViews,
+      hint: "Sahifa ko'rishlari",
+      icon: "pi pi-book",
+      color: "#3b82f6",
+    },
+    {
+      key: "downloads",
+      title: "Yuklab olishlar",
+      value: stats.value.summary.downloads,
+      hint: "Shu mijoz bo'yicha",
+      icon: "pi pi-download",
+      color: "#ef4444",
+    },
+    {
+      key: "uniqueDocuments",
+      title: "Unikal hujjatlar",
+      value: stats.value.summary.uniqueDocuments,
+      hint: "Shu mijoz bo'yicha",
+      icon: "pi pi-file",
+      color: "#8b5cf6",
+    },
+  ]
+})
+
+const syncIpIdQuery = (ipId) => {
+  const nextQuery = { ...route.query }
+  if (ipId) nextQuery.ipId = ipId
+  else delete nextQuery.ipId
+  router.replace({ query: nextQuery })
+}
+
+const currentRangeParams = () => {
+  if (periodPreset.value === "custom") {
+    return {
+      from: stats.value.from ? formatDateToYmd(stats.value.from) : undefined,
+      to: stats.value.to ? formatDateToYmd(stats.value.to) : undefined,
+    }
+  }
+  const range = getPresetRange(periodPreset.value)
+  return {
+    from: formatDateToYmd(range.from),
+    to: formatDateToYmd(range.to),
+  }
+}
+
+const loadStatistics = async ({ from, to, ipId } = {}) => {
   try {
     loading.value = true
+    const resolvedIpId = ipId === undefined ? selectedIpId.value : ipId
     const data = await apiService.get("/ip-access/statistics", {
       params: {
         from: from ? formatDateToYmd(from) : undefined,
         to: to ? formatDateToYmd(to) : undefined,
+        ipId: resolvedIpId || undefined,
       },
     })
     stats.value = {
       from: data?.from || null,
       to: data?.to || null,
+      customer: data?.customer || null,
       summary: {
         customerCount: Number(data?.summary?.customerCount || 0),
         activeCustomers: Number(data?.summary?.activeCustomers || 0),
@@ -181,6 +231,7 @@ const loadStatistics = async ({ from, to } = {}) => {
         searchQueries: Number(data?.summary?.searchQueries || 0),
       },
       customers: Array.isArray(data?.customers) ? data.customers : [],
+      addresses: Array.isArray(data?.addresses) ? data.addresses : [],
       directions: Array.isArray(data?.directions) ? data.directions : [],
     }
   } catch (error) {
@@ -218,13 +269,47 @@ const applyCustomRange = async () => {
   await loadStatistics({ from, to })
 }
 
+const selectCustomer = async (ipId) => {
+  selectedIpId.value = ipId
+  syncIpIdQuery(ipId)
+  const params = currentRangeParams()
+  await loadStatistics({
+    from: params.from,
+    to: params.to,
+    ipId,
+  })
+}
+
+const clearCustomer = async () => {
+  selectedIpId.value = null
+  syncIpIdQuery(null)
+  const params = currentRangeParams()
+  await loadStatistics({
+    from: params.from,
+    to: params.to,
+    ipId: null,
+  })
+}
+
 const exportExcel = async () => {
+  if (!selectedIpId.value) {
+    toast.add({
+      severity: "warn",
+      summary: "Ogohlantirish",
+      detail: "Avval IP mijozini tanlang — hisobot har bir IP uchun alohida",
+      life: 3000,
+    })
+    return
+  }
   try {
     exporting.value = true
-    const from = stats.value.from ? formatDateToYmd(stats.value.from) : undefined
-    const to = stats.value.to ? formatDateToYmd(stats.value.to) : undefined
+    const params = currentRangeParams()
     const { blob, filename } = await apiService.download("/ip-access/statistics/export", {
-      params: { from, to },
+      params: {
+        from: params.from,
+        to: params.to,
+        ipId: selectedIpId.value,
+      },
       filename: "IP_Foydalanish_Hisoboti.xlsx",
     })
     const url = URL.createObjectURL(blob)
@@ -238,7 +323,7 @@ const exportExcel = async () => {
     toast.add({
       severity: "success",
       summary: "Eksport",
-      detail: "Excel hisobot yuklab olindi",
+      detail: "Shu IP uchun Excel hisobot yuklab olindi",
       life: 2500,
     })
   } catch (error) {
@@ -257,6 +342,21 @@ watch(periodPreset, async (value) => {
   if (value === "custom") return
   await loadPresetStatistics()
 })
+
+watch(
+  () => route.query.ipId,
+  async (value) => {
+    const next = value ? String(value) : null
+    if (next === selectedIpId.value) return
+    selectedIpId.value = next
+    const params = currentRangeParams()
+    await loadStatistics({
+      from: params.from,
+      to: params.to,
+      ipId: next,
+    })
+  },
+)
 
 onMounted(async () => {
   await loadPresetStatistics()
@@ -279,17 +379,31 @@ onMounted(async () => {
           <h1 class="text-xl font-semibold m-0">IP ruxsat statistikasi</h1>
         </div>
         <p class="text-sm text-color-secondary mt-0 mb-0">
-          Faol IP mijozlar bo'yicha o'qish, annotatsiya va yuklab olish ko'rsatkichlari.
+          Har bir IP mijoz uchun alohida hisobot. Avval mijozni tanlang, so‘ng Excel yuklang.
         </p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <Tag severity="contrast" :value="`Davr: ${activePeriodLabel}`" />
+        <Tag
+          v-if="selectedCustomerLabel"
+          severity="info"
+          :value="selectedCustomerLabel"
+        />
+        <Button
+          v-if="selectedIpId"
+          label="Barcha mijozlar"
+          icon="pi pi-list"
+          severity="secondary"
+          outlined
+          :disabled="loading"
+          @click="clearCustomer"
+        />
         <Button
           label="Excel yuklab olish"
           icon="pi pi-file-excel"
           severity="success"
           :loading="exporting"
-          :disabled="loading"
+          :disabled="loading || !selectedIpId"
           @click="exportExcel"
         />
       </div>
@@ -346,10 +460,10 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="card mb-5">
+    <div v-if="!selectedIpId" class="card mb-5">
       <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
-        <h2 class="text-lg font-semibold m-0">Mijozlar bo'yicha foydalanish</h2>
-        <span class="text-sm text-color-secondary">{{ formatNumber(stats.customers.length) }} ta mijoz</span>
+        <h2 class="text-lg font-semibold m-0">IP mijozni tanlang</h2>
+        <span class="text-sm text-color-secondary">{{ formatNumber(stats.customers.length) }} ta</span>
       </div>
       <DataTable
         :value="stats.customers"
@@ -361,8 +475,8 @@ onMounted(async () => {
         paginator
         :rows="25"
         :rowsPerPageOptions="[10, 25, 50, 100]"
-        currentPageReportTemplate="{first} - {last} / {totalRecords}"
-        paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
+        selectionMode="single"
+        @row-click="(event) => selectCustomer(event.data._id)"
       >
         <Column field="description" header="Mijoz / tashkilot" sortable style="min-width: 14rem" />
         <Column field="ipRange" header="IP diapazoni" sortable style="min-width: 12rem">
@@ -370,23 +484,25 @@ onMounted(async () => {
             <span class="font-mono text-sm">{{ data.ipRange }}</span>
           </template>
         </Column>
-        <Column field="sessions" header="Sessiyalar" sortable style="width: 7rem">
-          <template #body="{ data }">{{ formatNumber(data.sessions) }}</template>
+        <Column field="addressCount" header="IP soni" sortable style="width: 7rem">
+          <template #body="{ data }">{{ formatNumber(data.addressCount) }}</template>
         </Column>
         <Column field="totalRequests" header="Jami so'rovlar" sortable style="width: 8rem">
           <template #body="{ data }">{{ formatNumber(data.totalRequests) }}</template>
         </Column>
-        <Column field="abstractRequests" header="Annotatsiya" sortable style="width: 8rem">
-          <template #body="{ data }">{{ formatNumber(data.abstractRequests) }}</template>
-        </Column>
-        <Column field="fullTextViews" header="To'liq matn" sortable style="width: 8rem">
-          <template #body="{ data }">{{ formatNumber(data.fullTextViews) }}</template>
-        </Column>
         <Column field="downloads" header="Yuklab olish" sortable style="width: 8rem">
           <template #body="{ data }">{{ formatNumber(data.downloads) }}</template>
         </Column>
-        <Column field="uniqueDocuments" header="Unikal hujjatlar" sortable style="width: 9rem">
-          <template #body="{ data }">{{ formatNumber(data.uniqueDocuments) }}</template>
+        <Column header="Amallar" :exportable="false" style="width: 9rem">
+          <template #body="{ data }">
+            <Button
+              label="Ochish"
+              icon="pi pi-chart-bar"
+              size="small"
+              text
+              @click.stop="selectCustomer(data._id)"
+            />
+          </template>
         </Column>
         <template #empty>
           <div class="text-center text-color-secondary py-4">Ma'lumot topilmadi</div>
@@ -394,40 +510,92 @@ onMounted(async () => {
       </DataTable>
     </div>
 
-    <div class="card">
-      <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
-        <h2 class="text-lg font-semibold m-0">Yo'nalishlar (razdel)</h2>
-        <span class="text-sm text-color-secondary">{{ formatNumber(stats.directions.length) }} ta</span>
+    <template v-else>
+      <div class="card mb-5">
+        <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
+          <div>
+            <h2 class="text-lg font-semibold m-0">IP manzillar (alohida)</h2>
+            <p class="text-sm text-color-secondary m-0 mt-1">
+              {{ stats.customer?.ipRange }} — har bir IP manzil o‘z statistikasi bilan
+            </p>
+          </div>
+          <span class="text-sm text-color-secondary">{{ formatNumber(stats.addresses.length) }} ta IP</span>
+        </div>
+        <DataTable
+          :value="stats.addresses"
+          :loading="loading"
+          dataKey="ip"
+          responsiveLayout="scroll"
+          sortField="totalRequests"
+          :sortOrder="-1"
+          paginator
+          :rows="25"
+          :rowsPerPageOptions="[10, 25, 50, 100]"
+        >
+          <Column field="ip" header="IP manzil" sortable style="min-width: 10rem">
+            <template #body="{ data }">
+              <span class="font-mono text-sm">{{ data.ip }}</span>
+            </template>
+          </Column>
+          <Column field="sessions" header="Sessiyalar" sortable style="width: 7rem">
+            <template #body="{ data }">{{ formatNumber(data.sessions) }}</template>
+          </Column>
+          <Column field="totalRequests" header="Jami so'rovlar" sortable style="width: 8rem">
+            <template #body="{ data }">{{ formatNumber(data.totalRequests) }}</template>
+          </Column>
+          <Column field="abstractRequests" header="Annotatsiya" sortable style="width: 8rem">
+            <template #body="{ data }">{{ formatNumber(data.abstractRequests) }}</template>
+          </Column>
+          <Column field="fullTextViews" header="To'liq matn" sortable style="width: 8rem">
+            <template #body="{ data }">{{ formatNumber(data.fullTextViews) }}</template>
+          </Column>
+          <Column field="downloads" header="Yuklab olish" sortable style="width: 8rem">
+            <template #body="{ data }">{{ formatNumber(data.downloads) }}</template>
+          </Column>
+          <Column field="uniqueDocuments" header="Unikal hujjatlar" sortable style="width: 9rem">
+            <template #body="{ data }">{{ formatNumber(data.uniqueDocuments) }}</template>
+          </Column>
+          <template #empty>
+            <div class="text-center text-color-secondary py-4">Bu davrda faollik yo‘q</div>
+          </template>
+        </DataTable>
       </div>
-      <DataTable
-        :value="stats.directions"
-        :loading="loading"
-        dataKey="name"
-        responsiveLayout="scroll"
-        sortField="totalRequests"
-        :sortOrder="-1"
-        paginator
-        :rows="15"
-        :rowsPerPageOptions="[10, 15, 25, 50]"
-      >
-        <Column field="name" header="Yo'nalish" sortable style="min-width: 14rem" />
-        <Column field="totalRequests" header="Jami so'rovlar" sortable style="width: 9rem">
-          <template #body="{ data }">{{ formatNumber(data.totalRequests) }}</template>
-        </Column>
-        <Column field="abstractRequests" header="Annotatsiya" sortable style="width: 8rem">
-          <template #body="{ data }">{{ formatNumber(data.abstractRequests) }}</template>
-        </Column>
-        <Column field="fullTextViews" header="To'liq matn" sortable style="width: 8rem">
-          <template #body="{ data }">{{ formatNumber(data.fullTextViews) }}</template>
-        </Column>
-        <Column field="downloads" header="Yuklab olish" sortable style="width: 8rem">
-          <template #body="{ data }">{{ formatNumber(data.downloads) }}</template>
-        </Column>
-        <template #empty>
-          <div class="text-center text-color-secondary py-4">Ma'lumot topilmadi</div>
-        </template>
-      </DataTable>
-    </div>
+
+      <div class="card">
+        <div class="flex justify-between items-center mb-3 gap-2 flex-wrap">
+          <h2 class="text-lg font-semibold m-0">Yo'nalishlar (shu mijoz)</h2>
+          <span class="text-sm text-color-secondary">{{ formatNumber(stats.directions.length) }} ta</span>
+        </div>
+        <DataTable
+          :value="stats.directions"
+          :loading="loading"
+          dataKey="name"
+          responsiveLayout="scroll"
+          sortField="totalRequests"
+          :sortOrder="-1"
+          paginator
+          :rows="15"
+          :rowsPerPageOptions="[10, 15, 25, 50]"
+        >
+          <Column field="name" header="Yo'nalish" sortable style="min-width: 14rem" />
+          <Column field="totalRequests" header="Jami so'rovlar" sortable style="width: 9rem">
+            <template #body="{ data }">{{ formatNumber(data.totalRequests) }}</template>
+          </Column>
+          <Column field="abstractRequests" header="Annotatsiya" sortable style="width: 8rem">
+            <template #body="{ data }">{{ formatNumber(data.abstractRequests) }}</template>
+          </Column>
+          <Column field="fullTextViews" header="To'liq matn" sortable style="width: 8rem">
+            <template #body="{ data }">{{ formatNumber(data.fullTextViews) }}</template>
+          </Column>
+          <Column field="downloads" header="Yuklab olish" sortable style="width: 8rem">
+            <template #body="{ data }">{{ formatNumber(data.downloads) }}</template>
+          </Column>
+          <template #empty>
+            <div class="text-center text-color-secondary py-4">Ma'lumot topilmadi</div>
+          </template>
+        </DataTable>
+      </div>
+    </template>
   </div>
 </template>
 

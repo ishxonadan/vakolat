@@ -158,6 +158,23 @@ module.exports = (diss) => {
     uniqueDocuments: 0,
   })
 
+  const metricsFromGroup = (group) => {
+    const days = new Set((group.days || []).filter(Boolean))
+    const docs = new Set(
+      (group.docs || []).filter((docId) => docId != null && docId !== "").map(String),
+    )
+    return {
+      sessions: days.size,
+      totalRequests: group.totalRequests || 0,
+      abstractRequests: group.abstractRequests || 0,
+      fullTextViews: group.fullTextViews || 0,
+      downloads: group.downloads || 0,
+      uniqueDocuments: docs.size,
+      days,
+      docs,
+    }
+  }
+
   const findCustomerForIp = (customers, ipInt) => {
     if (ipInt == null) return null
     for (const customer of customers) {
@@ -166,11 +183,51 @@ module.exports = (diss) => {
     return null
   }
 
-  const computeIpAccessStatistics = async ({ from, to, includeInactive = false }) => {
+  const formatIpRange = (startIP, endIP) =>
+    startIP === endIP ? startIP : `${startIP} – ${endIP}`
+
+  const sanitizeSheetName = (name, used) => {
+    const cleaned = String(name || "Mijoz")
+      .replace(/[\\/*?:\[\]]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 28)
+    let candidate = cleaned || "Mijoz"
+    let i = 2
+    while (used.has(candidate.toLowerCase())) {
+      const suffix = ` ${i}`
+      candidate = `${(cleaned || "Mijoz").slice(0, 28 - suffix.length)}${suffix}`
+      i += 1
+    }
+    used.add(candidate.toLowerCase())
+    return candidate
+  }
+
+  const slugifyForFilename = (value) =>
+    String(value || "mijoz")
+      .replace(/[^\p{L}\p{N}]+/gu, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40) || "mijoz"
+
+  const computeIpAccessStatistics = async ({ from, to, includeInactive = false, ipId = null }) => {
     const { rangeStart, rangeEnd } = resolveStatisticsDateRange({ from, to })
 
     const ipFilter = includeInactive ? {} : { active: "true" }
+    if (ipId) {
+      if (!mongoose.Types.ObjectId.isValid(ipId)) {
+        const error = new Error("INVALID_IP_ID")
+        error.status = 400
+        throw error
+      }
+      ipFilter._id = ipId
+    }
+
     const ipDocs = await IP.find(ipFilter).sort({ description: 1 }).lean()
+    if (ipId && ipDocs.length === 0) {
+      const error = new Error("IP_NOT_FOUND")
+      error.status = 404
+      throw error
+    }
 
     const customers = ipDocs
       .map((doc) => {
@@ -187,6 +244,8 @@ module.exports = (diss) => {
           active: doc.active,
           startInt: low,
           endInt: high,
+          addresses: [],
+          directionMap: new Map(),
           days: new Set(),
           docs: new Set(),
           ...emptyMetrics(),
@@ -271,20 +330,28 @@ module.exports = (diss) => {
     ])
 
     for (const group of ipGroups) {
-      const ipInt = ipv4ToInt(group._id)
+      const ipAddress = group._id
+      const ipInt = ipv4ToInt(ipAddress)
       const customer = findCustomerForIp(customers, ipInt)
       if (!customer) continue
 
-      customer.totalRequests += group.totalRequests || 0
-      customer.abstractRequests += group.abstractRequests || 0
-      customer.fullTextViews += group.fullTextViews || 0
-      customer.downloads += group.downloads || 0
-      for (const day of group.days || []) {
-        if (day) customer.days.add(day)
-      }
-      for (const docId of group.docs || []) {
-        if (docId != null && docId !== "") customer.docs.add(String(docId))
-      }
+      const metrics = metricsFromGroup(group)
+      customer.addresses.push({
+        ip: ipAddress,
+        sessions: metrics.sessions,
+        totalRequests: metrics.totalRequests,
+        abstractRequests: metrics.abstractRequests,
+        fullTextViews: metrics.fullTextViews,
+        downloads: metrics.downloads,
+        uniqueDocuments: metrics.uniqueDocuments,
+      })
+
+      customer.totalRequests += metrics.totalRequests
+      customer.abstractRequests += metrics.abstractRequests
+      customer.fullTextViews += metrics.fullTextViews
+      customer.downloads += metrics.downloads
+      for (const day of metrics.days) customer.days.add(day)
+      for (const docId of metrics.docs) customer.docs.add(docId)
     }
 
     const razdelNameById = new Map()
@@ -294,7 +361,6 @@ module.exports = (diss) => {
       }
     }
 
-    const directionMap = new Map()
     for (const group of categoryGroups) {
       const ipInt = ipv4ToInt(group._id?.ip)
       const customer = findCustomerForIp(customers, ipInt)
@@ -302,8 +368,8 @@ module.exports = (diss) => {
 
       const categoryId = group._id?.category_id
       const key = categoryId == null ? "null" : String(categoryId)
-      if (!directionMap.has(key)) {
-        directionMap.set(key, {
+      if (!customer.directionMap.has(key)) {
+        customer.directionMap.set(key, {
           categoryId: categoryId == null ? null : Number(categoryId),
           name:
             categoryId == null
@@ -315,7 +381,7 @@ module.exports = (diss) => {
           downloads: 0,
         })
       }
-      const row = directionMap.get(key)
+      const row = customer.directionMap.get(key)
       row.totalRequests += group.totalRequests || 0
       row.abstractRequests += group.abstractRequests || 0
       row.fullTextViews += group.fullTextViews || 0
@@ -323,34 +389,39 @@ module.exports = (diss) => {
     }
 
     const customerRows = customers.map((customer) => {
-      const sessions = customer.days.size
-      const uniqueDocuments = customer.docs.size
+      customer.addresses.sort(
+        (a, b) => b.totalRequests - a.totalRequests || a.ip.localeCompare(b.ip),
+      )
+      const directions = [...customer.directionMap.values()].sort(
+        (a, b) => b.totalRequests - a.totalRequests || a.name.localeCompare(b.name, "uz"),
+      )
       return {
         _id: customer._id,
         description: customer.description,
         startIP: customer.startIP,
         endIP: customer.endIP,
         active: customer.active,
-        ipRange:
-          customer.startIP === customer.endIP
-            ? customer.startIP
-            : `${customer.startIP} – ${customer.endIP}`,
-        sessions,
+        ipRange: formatIpRange(customer.startIP, customer.endIP),
+        sessions: customer.days.size,
         totalRequests: customer.totalRequests,
         abstractRequests: customer.abstractRequests,
         fullTextViews: customer.fullTextViews,
         downloads: customer.downloads,
-        uniqueDocuments,
+        uniqueDocuments: customer.docs.size,
+        addressCount: customer.addresses.length,
+        addresses: customer.addresses,
+        directions,
       }
     })
 
-    customerRows.sort((a, b) => b.totalRequests - a.totalRequests || a.description.localeCompare(b.description, "uz"))
-
-    const directions = [...directionMap.values()].sort(
-      (a, b) => b.totalRequests - a.totalRequests || a.name.localeCompare(b.name, "uz"),
+    customerRows.sort(
+      (a, b) => b.totalRequests - a.totalRequests || a.description.localeCompare(b.description, "uz"),
     )
 
-    const summary = customerRows.reduce(
+    const selected = ipId ? customerRows[0] || null : null
+
+    const summarySource = selected ? [selected] : customerRows
+    const summary = summarySource.reduce(
       (acc, row) => {
         acc.totalRequests += row.totalRequests
         acc.abstractRequests += row.abstractRequests
@@ -378,99 +449,137 @@ module.exports = (diss) => {
       from: rangeStart.toISOString(),
       to: rangeEnd.toISOString(),
       includeInactive: Boolean(includeInactive),
+      ipId: selected ? selected._id : null,
+      customer: selected,
       summary,
-      customers: customerRows,
-      directions,
+      customers: customerRows.map((row) => ({
+        _id: row._id,
+        description: row.description,
+        startIP: row.startIP,
+        endIP: row.endIP,
+        active: row.active,
+        ipRange: row.ipRange,
+        sessions: row.sessions,
+        totalRequests: row.totalRequests,
+        abstractRequests: row.abstractRequests,
+        fullTextViews: row.fullTextViews,
+        downloads: row.downloads,
+        uniqueDocuments: row.uniqueDocuments,
+        addressCount: row.addressCount,
+      })),
+      addresses: selected ? selected.addresses : [],
+      directions: selected ? selected.directions : [],
+      reports: ipId ? (selected ? [selected] : []) : customerRows,
     }
   }
 
-  const buildExcelWorkbook = async (stats) => {
-    const workbook = new ExcelJS.Workbook()
-    workbook.creator = "Vakolat"
-    workbook.created = new Date()
+  const styleHeaderCell = (cell) => {
+    cell.font = { bold: true }
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFE8EEF4" },
+    }
+  }
 
-    const customersSheet = workbook.addWorksheet("Mijozlar", {
-      views: [{ state: "frozen", ySplit: 8 }],
+  const writeCustomerReportSheets = (workbook, stats, customer, usedNames) => {
+    const mainName = sanitizeSheetName(customer.description, usedNames)
+    const dirName = sanitizeSheetName(`${customer.description} yon`, usedNames)
+
+    const sheet = workbook.addWorksheet(mainName, {
+      views: [{ state: "frozen", ySplit: 9 }],
     })
 
     const headerPairs = [
       ["Hisobot nomi:", "IP orqali to'liq matnga ruxsat — foydalanish hisoboti"],
-      ["Filtrlar:", "Faol IP mijozlar; barcha yo'nalishlar"],
+      ["Muassasa / mijoz:", customer.description],
+      ["IP diapazoni:", customer.ipRange],
+      ["Filtrlar:", `Mijoz=${customer.description}; Yo'nalish=Barcha`],
       [
         "Hisobot atributlari:",
-        "Tahlil darajasi=Mijoz; Metrika=Jami; Qidiruvlar IP bo'yicha yig'ilmaydi (global qidiruv alohida)",
+        "Tahlil darajasi=IP manzil; Metrika=Jami; Har bir IP alohida",
       ],
       ["Yaratilgan sana:", formatYmd(new Date())],
       ["Hisobot davri:", `${formatYmd(stats.from)} — ${formatYmd(stats.to)}`],
-      ["Global qidiruv so'rovlari:", Number(stats.summary.searchQueries || 0)],
     ]
 
     headerPairs.forEach(([label, value], index) => {
-      const row = customersSheet.getRow(index + 1)
+      const row = sheet.getRow(index + 1)
       row.getCell(1).value = label
       row.getCell(1).font = { bold: true }
       row.getCell(2).value = value
     })
 
-    const tableHeaderRow = 8
-    const columns = [
-      { key: "description", header: "Mijoz / tashkilot", width: 36 },
-      { key: "ipRange", header: "IP diapazoni", width: 28 },
-      { key: "sessions", header: "Sessiyalar", width: 12 },
-      { key: "totalRequests", header: "Jami so'rovlar", width: 14 },
-      { key: "abstractRequests", header: "Annotatsiya so'rovlari", width: 18 },
-      { key: "fullTextViews", header: "To'liq matn ko'rishlar", width: 18 },
-      { key: "downloads", header: "Yuklab olishlar", width: 14 },
-      { key: "uniqueDocuments", header: "Unikal hujjatlar", width: 16 },
-    ]
+    const summaryRow = sheet.getRow(8)
+    summaryRow.getCell(1).value = "Jami (mijoz):"
+    summaryRow.getCell(1).font = { bold: true }
+    summaryRow.getCell(2).value =
+      `So'rovlar ${customer.totalRequests}; Annotatsiya ${customer.abstractRequests}; To'liq matn ${customer.fullTextViews}; Yuklab olish ${customer.downloads}; Sessiyalar ${customer.sessions}`
 
+    const tableHeaderRow = 10
+    const columns = [
+      { header: "IP manzil", width: 18 },
+      { header: "Sessiyalar", width: 12 },
+      { header: "Jami so'rovlar", width: 14 },
+      { header: "Annotatsiya so'rovlari", width: 18 },
+      { header: "To'liq matn ko'rishlar", width: 18 },
+      { header: "Yuklab olishlar", width: 14 },
+      { header: "Unikal hujjatlar", width: 16 },
+    ]
     columns.forEach((col, idx) => {
-      customersSheet.getColumn(idx + 1).width = col.width
-      const cell = customersSheet.getRow(tableHeaderRow).getCell(idx + 1)
+      sheet.getColumn(idx + 1).width = col.width
+      const cell = sheet.getRow(tableHeaderRow).getCell(idx + 1)
       cell.value = col.header
-      cell.font = { bold: true }
-      cell.fill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: "FFE8EEF4" },
-      }
+      styleHeaderCell(cell)
     })
 
     let rowIndex = tableHeaderRow + 1
-    for (const customer of stats.customers) {
-      const row = customersSheet.getRow(rowIndex)
-      row.getCell(1).value = customer.description
-      row.getCell(2).value = customer.ipRange
-      row.getCell(3).value = customer.sessions
-      row.getCell(4).value = customer.totalRequests
-      row.getCell(5).value = customer.abstractRequests
-      row.getCell(6).value = customer.fullTextViews
-      row.getCell(7).value = customer.downloads
-      row.getCell(8).value = customer.uniqueDocuments
+    const addressRows = customer.addresses?.length
+      ? customer.addresses
+      : [
+          {
+            ip: customer.ipRange,
+            sessions: 0,
+            totalRequests: 0,
+            abstractRequests: 0,
+            fullTextViews: 0,
+            downloads: 0,
+            uniqueDocuments: 0,
+          },
+        ]
+
+    for (const address of addressRows) {
+      const row = sheet.getRow(rowIndex)
+      row.getCell(1).value = address.ip
+      row.getCell(2).value = address.sessions
+      row.getCell(3).value = address.totalRequests
+      row.getCell(4).value = address.abstractRequests
+      row.getCell(5).value = address.fullTextViews
+      row.getCell(6).value = address.downloads
+      row.getCell(7).value = address.uniqueDocuments
       rowIndex += 1
     }
 
-    const totalsRow = customersSheet.getRow(rowIndex)
+    const totalsRow = sheet.getRow(rowIndex)
     totalsRow.getCell(1).value = "JAMI"
     totalsRow.getCell(1).font = { bold: true }
-    totalsRow.getCell(3).value = stats.summary.sessions
-    totalsRow.getCell(4).value = stats.summary.totalRequests
-    totalsRow.getCell(5).value = stats.summary.abstractRequests
-    totalsRow.getCell(6).value = stats.summary.fullTextViews
-    totalsRow.getCell(7).value = stats.summary.downloads
-    totalsRow.getCell(8).value = stats.summary.uniqueDocuments
-    ;[3, 4, 5, 6, 7, 8].forEach((col) => {
+    totalsRow.getCell(2).value = customer.sessions
+    totalsRow.getCell(3).value = customer.totalRequests
+    totalsRow.getCell(4).value = customer.abstractRequests
+    totalsRow.getCell(5).value = customer.fullTextViews
+    totalsRow.getCell(6).value = customer.downloads
+    totalsRow.getCell(7).value = customer.uniqueDocuments
+    ;[2, 3, 4, 5, 6, 7].forEach((col) => {
       totalsRow.getCell(col).font = { bold: true }
     })
 
-    const directionsSheet = workbook.addWorksheet("Yo'nalishlar", {
+    const directionsSheet = workbook.addWorksheet(dirName, {
       views: [{ state: "frozen", ySplit: 7 }],
     })
-
     const dirHeaders = [
-      ["Hisobot nomi:", "IP mijozlari bo'yicha yo'nalish (razdel) foydalanishi"],
-      ["Filtrlar:", "Faqat IP ruxsatdagi mijozlarga tegishli faollik"],
-      ["Hisobot atributlari:", "Tahlil darajasi=Yo'nalish; Metrika=Jami"],
+      ["Hisobot nomi:", "Yo'nalish (razdel) bo'yicha foydalanish"],
+      ["Muassasa / mijoz:", customer.description],
+      ["IP diapazoni:", customer.ipRange],
       ["Yaratilgan sana:", formatYmd(new Date())],
       ["Hisobot davri:", `${formatYmd(stats.from)} — ${formatYmd(stats.to)}`],
     ]
@@ -493,16 +602,11 @@ module.exports = (diss) => {
       directionsSheet.getColumn(idx + 1).width = col.width
       const cell = directionsSheet.getRow(dirTableHeader).getCell(idx + 1)
       cell.value = col.header
-      cell.font = { bold: true }
-      cell.fill = {
-        type: "pattern",
-        pattern: "solid",
-        fgColor: { argb: "FFE8EEF4" },
-      }
+      styleHeaderCell(cell)
     })
 
     let dirRowIndex = dirTableHeader + 1
-    for (const direction of stats.directions) {
+    for (const direction of customer.directions || []) {
       const row = directionsSheet.getRow(dirRowIndex)
       row.getCell(1).value = direction.name
       row.getCell(2).value = direction.totalRequests
@@ -512,7 +616,7 @@ module.exports = (diss) => {
       dirRowIndex += 1
     }
 
-    const dirTotals = stats.directions.reduce(
+    const dirTotals = (customer.directions || []).reduce(
       (acc, row) => {
         acc.totalRequests += row.totalRequests
         acc.abstractRequests += row.abstractRequests
@@ -532,13 +636,26 @@ module.exports = (diss) => {
     ;[2, 3, 4, 5].forEach((col) => {
       dirTotalRow.getCell(col).font = { bold: true }
     })
+  }
 
+  const buildExcelWorkbook = async (stats) => {
+    const workbook = new ExcelJS.Workbook()
+    workbook.creator = "Vakolat"
+    workbook.created = new Date()
+    const usedNames = new Set()
+    const reports = stats.reports || []
+    for (const customer of reports) {
+      writeCustomerReportSheets(workbook, stats, customer, usedNames)
+    }
+    if (!reports.length) {
+      const empty = workbook.addWorksheet("Bo'sh")
+      empty.getCell(1, 1).value = "Tanlangan davr uchun ma'lumot topilmadi"
+    }
     return workbook
   }
 
   const requireIpAccess = [verifyToken, checkPermissions(["manage_ip_access"])]
 
-  // Statistics must be registered before /:id
   router.get("/statistics", ...requireIpAccess, async (req, res) => {
     try {
       const includeInactive =
@@ -548,18 +665,34 @@ module.exports = (diss) => {
         from: req.query.from,
         to: req.query.to,
         includeInactive,
+        ipId: req.query.ipId || null,
       })
       res.json({
         success: true,
         from: stats.from,
         to: stats.to,
+        ipId: stats.ipId,
+        customer: stats.customer
+          ? {
+              _id: stats.customer._id,
+              description: stats.customer.description,
+              startIP: stats.customer.startIP,
+              endIP: stats.customer.endIP,
+              ipRange: stats.customer.ipRange,
+              active: stats.customer.active,
+            }
+          : null,
         summary: stats.summary,
         customers: stats.customers,
+        addresses: stats.addresses,
         directions: stats.directions,
       })
     } catch (error) {
       if (error.status === 400) {
-        return res.status(400).json({ success: false, message: "Noto'g'ri sana oralig'i" })
+        return res.status(400).json({ success: false, message: "Noto'g'ri so'rov parametrlari" })
+      }
+      if (error.status === 404) {
+        return res.status(404).json({ success: false, message: "IP topilmadi" })
       }
       console.error("Error loading IP access statistics:", error)
       res.status(500).json({ success: false, message: "Statistikani yuklashda xatolik" })
@@ -571,16 +704,25 @@ module.exports = (diss) => {
       const includeInactive =
         String(req.query.includeInactive || "").toLowerCase() === "true" ||
         req.query.includeInactive === "1"
+      const ipId = req.query.ipId || null
+      if (!ipId) {
+        return res.status(400).json({
+          success: false,
+          message: "Excel eksporti uchun IP mijozini tanlang (ipId)",
+        })
+      }
       const stats = await computeIpAccessStatistics({
         from: req.query.from,
         to: req.query.to,
         includeInactive,
+        ipId,
       })
       const workbook = await buildExcelWorkbook(stats)
       const runDate = formatYmd(new Date()).replace(/-/g, "")
       const fromPart = formatYmd(stats.from).replace(/-/g, "")
       const toPart = formatYmd(stats.to).replace(/-/g, "")
-      const filename = `IP_Foydalanish_Hisoboti_${runDate}_${fromPart}_${toPart}.xlsx`
+      const org = slugifyForFilename(stats.customer?.description)
+      const filename = `IP_Foydalanish_Hisoboti_${org}_${runDate}_${fromPart}_${toPart}.xlsx`
 
       res.setHeader(
         "Content-Type",
@@ -591,7 +733,10 @@ module.exports = (diss) => {
       res.end()
     } catch (error) {
       if (error.status === 400) {
-        return res.status(400).json({ success: false, message: "Noto'g'ri sana oralig'i" })
+        return res.status(400).json({ success: false, message: "Noto'g'ri so'rov parametrlari" })
+      }
+      if (error.status === 404) {
+        return res.status(404).json({ success: false, message: "IP topilmadi" })
       }
       console.error("Error exporting IP access statistics:", error)
       if (!res.headersSent) {
@@ -600,7 +745,6 @@ module.exports = (diss) => {
     }
   })
 
-  // Get all IPs with pagination
   router.get("/", ...requireIpAccess, async (req, res) => {
     try {
       let page = Number.parseInt(req.query.page, 10)
@@ -650,7 +794,6 @@ module.exports = (diss) => {
     }
   })
 
-  // Get single IP by ID
   router.get("/:id", ...requireIpAccess, async (req, res) => {
     try {
       const ip = await IP.findById(req.params.id).lean()
@@ -664,7 +807,6 @@ module.exports = (diss) => {
     }
   })
 
-  // Create new IP
   router.post("/", ...requireIpAccess, async (req, res) => {
     try {
       const { startIP, endIP, description, active } = req.body
@@ -691,7 +833,6 @@ module.exports = (diss) => {
     }
   })
 
-  // Update IP
   router.put("/:id", ...requireIpAccess, async (req, res) => {
     try {
       const { startIP, endIP, description, active } = req.body
@@ -718,7 +859,6 @@ module.exports = (diss) => {
     }
   })
 
-  // Toggle active status
   router.patch("/:id/toggle", ...requireIpAccess, async (req, res) => {
     try {
       const ip = await IP.findById(req.params.id)

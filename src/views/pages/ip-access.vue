@@ -103,8 +103,15 @@
           </template>
         </Column>
 
-        <Column header="Amallar" :exportable="false" style="width: 10%">
+        <Column header="Amallar" :exportable="false" style="width: 12%">
           <template #body="{ data }">
+            <Button
+              icon="pi pi-chart-bar"
+              text
+              class="p-button-sm"
+              @click="openStatistics(data)"
+              v-tooltip.top="'Statistika'"
+            />
             <Button 
               icon="pi pi-pencil" 
               text
@@ -265,6 +272,13 @@ const router = useRouter()
 
 const goToStatistics = () => {
   router.push('/diss/ip-access/statistics')
+}
+
+const openStatistics = (ip) => {
+  router.push({
+    path: '/diss/ip-access/statistics',
+    query: { ipId: ip._id },
+  })
 }
 
 // State

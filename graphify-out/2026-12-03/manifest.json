@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796245024.0382838,
-    "seen": 1796246811.385337,
-    "ast_hash": "6c9db0c5c6dd5ae16243f2190ce7a0e4",
+    "mtime": 1796247249.386299,
+    "seen": 1796247335.2190795,
+    "ast_hash": "c2f500aec5ea821776c817eaff5e4c9c",
     "semantic_hash": ""
   },
   "postcss.config.js": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "routes/ip-access.routes.js": {
-    "mtime": 1771982121.4593809,
-    "seen": 1796246811.385337,
-    "ast_hash": "ebf0f04a1717d5a368964331b1e7721c",
+    "mtime": 1796247314.3999002,
+    "seen": 1796247335.2190795,
+    "ast_hash": "5da496f3bf77afd929f3202ab369a6fc",
     "semantic_hash": ""
   },
   "routes/library-locations.routes.js": {
@@ -414,9 +414,9 @@
     "semantic_hash": ""
   },
   "src/layout/AppMenu.vue": {
-    "mtime": 1792551518.5046349,
-    "seen": 1796246811.385337,
-    "ast_hash": "21b268e7418d86f16c3364be33c016ad",
+    "mtime": 1796247308.4546154,
+    "seen": 1796247335.2190795,
+    "ast_hash": "8a8476b45f79022de5657e6c05752b01",
     "semantic_hash": ""
   },
   "src/layout/AppMenuItem.vue": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "src/router/index.js": {
-    "mtime": 1792551518.5056355,
-    "seen": 1796246811.385337,
-    "ast_hash": "00cde140da03eb6ba607f49aa12f111a",
+    "mtime": 1796247307.8399055,
+    "seen": 1796247335.2190795,
+    "ast_hash": "2b0cb3f1c6f72ac1beedeb8033344df5",
     "semantic_hash": ""
   },
   "src/service/CountryService.js": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "src/service/api.service.js": {
-    "mtime": 1783652333.4502392,
-    "seen": 1796246811.385337,
-    "ast_hash": "4c7d821447c58d60def9cbb388a53efc",
+    "mtime": 1796247290.4871645,
+    "seen": 1796247335.2190795,
+    "ast_hash": "e1a1912e3ef60966f49bc801c0515487",
     "semantic_hash": ""
   },
   "src/service/auth.service.js": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "src/views/pages/ip-access.vue": {
-    "mtime": 1783652333.4582393,
-    "seen": 1796246811.385337,
-    "ast_hash": "7f1ebf74ceb721aaee04fc96fb948ed5",
+    "mtime": 1796247310.492019,
+    "seen": 1796247335.2190795,
+    "ast_hash": "175c61032841115ff8846c4cacee0f2e",
     "semantic_hash": ""
   },
   "src/views/pages/jadval.vue": {
@@ -1389,6 +1389,12 @@
     "mtime": 1796245024.0402863,
     "seen": 1796246811.386335,
     "ast_hash": "bf971134c908d6e435f8ac48a5f6db6e",
+    "semantic_hash": ""
+  },
+  "src/views/pages/ip-access-statistics.vue": {
+    "mtime": 1796247305.2544003,
+    "seen": 1796247335.2190795,
+    "ast_hash": "0a4464f798f178fff3193b9e3da93fee",
     "semantic_hash": ""
   }
 }
