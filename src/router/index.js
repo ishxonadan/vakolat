@@ -265,6 +265,15 @@ const router = createRouter({
           },
         },
         {
+          path: "/payment/hall-statistics",
+          name: "payment_hall_statistics",
+          component: () => import("@/views/pages/payment_hall_statistics.vue"),
+          meta: {
+            requiresAuth: true,
+            permission: "payment_view_payment_statistics",
+          },
+        },
+        {
           path: "/payment/balances",
           name: "payment_balances",
           component: () => import("@/views/pages/payment_balances.vue"),

@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "routes/members-payment.routes.js": {
-    "mtime": 1783652333.4382348,
-    "seen": 1796246811.385337,
-    "ast_hash": "88b52a56ffb48a10387c223d5619051f",
+    "mtime": 1796943817.3066542,
+    "seen": 1796943823.7141728,
+    "ast_hash": "0fffb2a3b10beb3fb703d51403fb9105",
     "semantic_hash": ""
   },
   "routes/members.routes.js": {
@@ -414,9 +414,9 @@
     "semantic_hash": ""
   },
   "src/layout/AppMenu.vue": {
-    "mtime": 1796941768.2517424,
-    "seen": 1796941772.3675542,
-    "ast_hash": "4b420f7533c07a64461b388564f5cc52",
+    "mtime": 1796943739.165226,
+    "seen": 1796943758.7378666,
+    "ast_hash": "355e28fe5bebc6713a4bd0d02e75e2fa",
     "semantic_hash": ""
   },
   "src/layout/AppMenuItem.vue": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "src/router/index.js": {
-    "mtime": 1796247307.8399055,
-    "seen": 1796247335.2190795,
-    "ast_hash": "2b0cb3f1c6f72ac1beedeb8033344df5",
+    "mtime": 1796943740.0204716,
+    "seen": 1796943758.7378666,
+    "ast_hash": "4713d56d848dede669dd5b124a1b7473",
     "semantic_hash": ""
   },
   "src/service/CountryService.js": {
@@ -738,9 +738,9 @@
     "semantic_hash": ""
   },
   "src/views/pages/payment_balances.vue": {
-    "mtime": 1783652333.4587426,
-    "seen": 1796246811.385337,
-    "ast_hash": "8cd7a6b16046ee9947d2c05d11eeadeb",
+    "mtime": 1796943443.6200557,
+    "seen": 1796943455.9312668,
+    "ast_hash": "7b23ada013329d0d9c2107d1e4e34667",
     "semantic_hash": ""
   },
   "src/views/pages/payment_departments.vue": {
@@ -1467,6 +1467,12 @@
     "mtime": 1796936042.7562459,
     "seen": 1796936370.6481395,
     "ast_hash": "d92559ef9216844015f7e48322563dea",
+    "semantic_hash": ""
+  },
+  "src/views/pages/payment_hall_statistics.vue": {
+    "mtime": 1796943750.7393203,
+    "seen": 1796943758.7378666,
+    "ast_hash": "c9cd577e31fa0d7bbfea15bbe4dfc38d",
     "semantic_hash": ""
   },
   "package-lock.json": {

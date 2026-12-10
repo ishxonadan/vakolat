@@ -35,6 +35,11 @@
     --cabinet-hover: #1b2b3f;
 }
 
+.app-dark .layout-menu {
+    --menu-active: #2c382c;
+    --menu-active-ink: #c9d4bc;
+}
+
 body {
     font-family: 'Commissioner', 'Lato', sans-serif;
     background-color: var(--cabinet-bg);
@@ -126,6 +131,9 @@ body {
 }
 
 .layout-menu {
+    --menu-active: #e4ead9;
+    --menu-active-ink: #3e5344;
+
     .layout-root-menuitem > .layout-menuitem-root-text {
         font-size: 11px;
         line-height: 16px;
@@ -175,8 +183,8 @@ body {
         }
 
         &.active-route {
-            background: var(--cabinet-mint) !important;
-            color: var(--cabinet-primary) !important;
+            background: var(--menu-active) !important;
+            color: var(--menu-active-ink) !important;
             font-size: 13px;
             line-height: 18px;
             font-weight: 500 !important;
@@ -187,27 +195,27 @@ body {
         }
 
         &:hover {
-            background: color-mix(in srgb, var(--cabinet-mint) 42%, var(--cabinet-surface)) !important;
+            background: color-mix(in srgb, var(--menu-active) 70%, var(--cabinet-surface)) !important;
             color: var(--cabinet-ink) !important;
         }
 
         &.active-route:hover {
-            background: var(--cabinet-mint) !important;
-            color: var(--cabinet-primary) !important;
+            background: var(--menu-active) !important;
+            color: var(--menu-active-ink) !important;
         }
 
         &.section-active {
             color: var(--cabinet-ink) !important;
             font-weight: 600 !important;
-            box-shadow: inset 3px 0 0 var(--cabinet-primary);
+            box-shadow: inset 3px 0 0 var(--menu-active-ink);
 
             .material-symbols-outlined.layout-menuitem-icon {
                 font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
-                color: var(--cabinet-primary) !important;
+                color: var(--menu-active-ink) !important;
             }
 
             &:hover {
-                background: color-mix(in srgb, var(--cabinet-mint) 28%, var(--cabinet-surface)) !important;
+                background: color-mix(in srgb, var(--menu-active) 55%, var(--cabinet-surface)) !important;
                 color: var(--cabinet-ink) !important;
             }
         }

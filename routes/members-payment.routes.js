@@ -873,6 +873,109 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
+  router.get("/hall-statistics", verifyToken, checkPermissions(["payment_view_payment_statistics"]), async (req, res) => {
+    try {
+      const { rangeStart, rangeEnd } = resolveStatisticsDateRange({ from: req.query.from, to: req.query.to })
+      const departments = await PaymentDepartment.find({ isActive: { $ne: false } }).select("name code isActive").lean()
+      const activeIds = departments.map((department) => department._id)
+      const grouped = await PaymentServiceProvision.aggregate([
+        {
+          $match: {
+            status: "active",
+            departmentId: { $in: activeIds },
+            createdAt: { $gte: rangeStart, $lte: rangeEnd },
+          },
+        },
+        { $unwind: "$items" },
+        {
+          $group: {
+            _id: {
+              departmentId: { $ifNull: ["$departmentId", null] },
+              serviceName: { $ifNull: ["$items.serviceName", "Noma'lum"] },
+            },
+            quantity: { $sum: { $convert: { input: "$items.quantity", to: "double", onError: 0, onNull: 0 } } },
+            amount: { $sum: { $convert: { input: "$items.totalPrice", to: "double", onError: 0, onNull: 0 } } },
+            provisionIds: { $addToSet: "$_id" },
+          },
+        },
+      ])
+
+      const byHall = new Map()
+      const ensureHall = (departmentId) => {
+        const key = departmentId ? String(departmentId) : ""
+        if (!byHall.has(key)) {
+          byHall.set(key, {
+            id: departmentId || null,
+            provisionIds: new Set(),
+            quantity: 0,
+            amount: 0,
+            services: [],
+          })
+        }
+        return byHall.get(key)
+      }
+
+      for (const department of departments) ensureHall(department._id)
+      for (const row of grouped) {
+        const hall = ensureHall(row._id?.departmentId)
+        const provisionIds = Array.isArray(row.provisionIds) ? row.provisionIds : []
+        for (const provisionId of provisionIds) hall.provisionIds.add(String(provisionId))
+        const quantity = Number(row.quantity || 0)
+        const amount = Number(row.amount || 0)
+        hall.quantity += quantity
+        hall.amount += amount
+        hall.services.push({
+          name: row._id?.serviceName || "Noma'lum",
+          quantity,
+          amount,
+          provisions: provisionIds.length,
+        })
+      }
+
+      const departmentMap = new Map(departments.map((department) => [String(department._id), department]))
+      const halls = [...byHall.entries()]
+        .map(([key, hall]) => {
+          const department = key ? departmentMap.get(key) : null
+          hall.services.sort((a, b) => b.amount - a.amount || b.quantity - a.quantity)
+          return {
+            id: hall.id,
+            name: department?.name || (key ? "O'chirilgan zal" : "Zalsiz"),
+            code: department?.code || "",
+            isActive: department ? department.isActive !== false : false,
+            provisions: hall.provisionIds.size,
+            quantity: hall.quantity,
+            amount: hall.amount,
+            services: hall.services,
+          }
+        })
+        .filter((hall) => hall.isActive)
+        .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, "uz"))
+
+      const totals = halls.reduce(
+        (sum, hall) => {
+          sum.amount += hall.amount
+          sum.quantity += hall.quantity
+          sum.provisions += hall.provisions
+          if (hall.amount > 0 || hall.provisions > 0) sum.activeHalls += 1
+          return sum
+        },
+        { amount: 0, quantity: 0, provisions: 0, activeHalls: 0 },
+      )
+
+      res.json({ from: rangeStart, to: rangeEnd, totals, halls })
+    } catch (error) {
+      if (error.status === 400) {
+        if (error.message === "INVALID_FROM_DATE") return res.status(400).json({ error: "Boshlanish sanasi noto'g'ri" })
+        if (error.message === "INVALID_TO_DATE") return res.status(400).json({ error: "Tugash sanasi noto'g'ri" })
+        if (error.message === "INVALID_DATE_RANGE") {
+          return res.status(400).json({ error: "Boshlanish sanasi tugash sanasidan katta bo'lmasligi kerak" })
+        }
+      }
+      console.error("Error loading hall statistics:", error)
+      res.status(500).json({ error: "Zallar statistikasini yuklashda xatolik" })
+    }
+  })
+
   router.get(
     "/service-provisions",
     verifyToken,

@@ -115,6 +115,12 @@ const menuItems = [
             to: '/payment/statistics',
             requiredPermissions: ['payment_view_payment_statistics'],
           },
+          {
+            label: "Zallar statistikasi",
+            icon: 'pi pi-fw pi-chart-bar',
+            to: '/payment/hall-statistics',
+            requiredPermissions: ['payment_view_payment_statistics'],
+          },
         ]
       },
       {
