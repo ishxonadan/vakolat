@@ -1,6 +1,7 @@
 const express = require("express")
 const router = express.Router()
 const QRCode = require("qrcode")
+const { verifyToken } = require("../src/middleware/auth.middleware")
 
 module.exports = (nazorat, Tickets) => {
   // Helper function to generate ticket ID
@@ -68,7 +69,7 @@ module.exports = (nazorat, Tickets) => {
   }
 
   // GET all tickets (all entries including updates)
-  router.get("/", async (req, res) => {
+  router.get("/", verifyToken, async (req, res) => {
     try {
       const tickets = await Tickets.find().sort({ createdAt: -1 })
       res.json(tickets)
@@ -79,7 +80,7 @@ module.exports = (nazorat, Tickets) => {
   })
 
   // GET ticket by ID (get the latest entry for this ticket ID)
-  router.get("/:id", async (req, res) => {
+  router.get("/:id", verifyToken, async (req, res) => {
     try {
       const ticket = await Tickets.findOne({ ticketId: req.params.id }).sort({ createdAt: -1 })
       if (!ticket) {
@@ -93,7 +94,7 @@ module.exports = (nazorat, Tickets) => {
   })
 
   // POST create new ticket or add new entry for existing user
-  router.post("/", async (req, res) => {
+  router.post("/", verifyToken, async (req, res) => {
     try {
       const { fullname, passport } = req.body
 
@@ -179,7 +180,7 @@ module.exports = (nazorat, Tickets) => {
   })
 
   // GET QR code for ticket
-  router.get("/:id/qr", async (req, res) => {
+  router.get("/:id/qr", verifyToken, async (req, res) => {
     try {
       const ticket = await Tickets.findOne({ ticketId: req.params.id }).sort({ createdAt: -1 })
       if (!ticket) {
@@ -204,7 +205,7 @@ module.exports = (nazorat, Tickets) => {
   })
 
   // GET ticket count for passport
-  router.get("/count/:passport", async (req, res) => {
+  router.get("/count/:passport", verifyToken, async (req, res) => {
     try {
       const count = await Tickets.countDocuments({ passport: req.params.passport })
       res.json({ count })
@@ -215,7 +216,7 @@ module.exports = (nazorat, Tickets) => {
   })
 
   // DELETE ticket
-  router.delete("/:id", async (req, res) => {
+  router.delete("/:id", verifyToken, async (req, res) => {
     try {
       const ticket = await Tickets.findOneAndDelete({ ticketId: req.params.id })
       if (!ticket) {

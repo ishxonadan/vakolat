@@ -18,7 +18,12 @@ export default defineConfig({
             },
             '/auth': {
                 target: 'http://localhost:7070',
-                changeOrigin: true
+                changeOrigin: true,
+                // Only the login POST lives on Express. /auth/login is a Vue page.
+                bypass(req) {
+                    const path = String(req.url || '').split('?')[0]
+                    if (path !== '/auth') return '/index.html'
+                }
             },
             '/survey': {
                 target: 'http://localhost:7070',

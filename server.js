@@ -1,3 +1,5 @@
+require("dotenv").config()
+
 const fs = require("fs")
 const http = require("http")
 const multer = require("multer")
@@ -27,7 +29,6 @@ const { v4: uuidv4 } = require("uuid")
 const bcrypt = require("bcrypt")
 const jwt = require("jsonwebtoken")
 const { verifyToken, checkUserLevel, checkPermissions } = require("./src/middleware/auth.middleware")
-require("dotenv").config()
 const { createDbConnections } = require("./src/bootstrap/db-connections")
 const { registerModels, attachCoreModelsToAppLocals } = require("./src/models")
 const { seedPermissionsAndGroups } = require("./src/bootstrap/seed-permissions")
@@ -102,7 +103,7 @@ app.use((req, res, next) => {
   return attachApiAudit(req, res, next)
 })
 
-app.get("/api/admin/fix-indexes", async (req, res) => {
+app.get("/api/admin/fix-indexes", checkUserLevel("admin"), async (req, res) => {
   try {
     console.log("🔧 FIXING DATABASE INDEXES...")
 
@@ -1341,8 +1342,11 @@ if (serveBuiltClient) {
   const VITE_READY_TTL_MS = 5000
   let viteReadyUntil = 0
 
-  const isBackendRoute = (p) =>
-    p.startsWith("/api") || p.startsWith("/auth") || p.startsWith("/survey") || p.startsWith("/rolik")
+  const isBackendRoute = (p) => {
+    if (p.startsWith("/api") || p.startsWith("/survey") || p.startsWith("/rolik")) return true
+    // POST /auth is the login API. /auth/login, /auth/access, and /auth/error are Vue pages.
+    return p === "/auth"
+  }
 
   const isHtmlNavigation = (req) => {
     if (req.method !== "GET" && req.method !== "HEAD") return false
