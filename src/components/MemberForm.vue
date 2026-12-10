@@ -267,7 +267,7 @@
             <h3>Aloqa ma'lumotlari</h3>
             <p>Telefon va manzil</p>
           </div>
-          <div class="form-grid">
+          <div class="form-grid form-grid-address">
             <div class="form-field">
               <label class="field-label" for="telNo">Telefon</label>
               <div class="phone-input" :class="{ 'has-custom-code': isCustomDialCode }">
@@ -1528,6 +1528,32 @@ const dataURLtoFile = (dataurl, filename) => {
   grid-column: 1 / -1;
 }
 
+.form-grid-address {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.form-grid-address > .form-field:nth-child(1),
+.form-grid-address > .form-field:nth-child(2) {
+  grid-column: span 2;
+}
+
+.form-grid-address > .form-field:nth-child(4) {
+  grid-column: span 3;
+}
+
+.form-grid-address :deep(.p-dropdown),
+.form-grid-address :deep(.p-select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.form-grid-address :deep(.p-dropdown-label),
+.form-grid-address :deep(.p-select-label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .field-label {
   font-size: 12px;
   line-height: 16px;
@@ -1539,20 +1565,48 @@ const dataURLtoFile = (dataurl, filename) => {
 .member-form-fields :deep(.p-select),
 .member-form-fields :deep(.p-dropdown),
 .member-form-fields :deep(.p-datepicker-input) {
-  min-height: clamp(32px, 4.2vh, 40px);
+  min-height: 40px;
   font-size: 14px;
   border-radius: 12px;
+  box-shadow: none;
+}
+
+.member-form-fields :deep(.p-datepicker:has(.p-datepicker-dropdown)) {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--cabinet-line, #bec9c4);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.member-form-fields :deep(.p-datepicker:has(.p-datepicker-dropdown) .p-datepicker-input),
+.member-form-fields :deep(.p-datepicker:has(.p-datepicker-dropdown) .p-inputtext) {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.member-form-fields :deep(.p-datepicker-dropdown),
+.member-form-fields :deep(.p-select-dropdown),
+.member-form-fields :deep(.p-dropdown-trigger) {
+  width: 2.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--cabinet-muted, #3f4945);
+  box-shadow: none;
 }
 
 .member-form-fields :deep(input.p-inputtext),
 .member-form-fields :deep(.p-select-label),
 .member-form-fields :deep(.p-dropdown-label) {
-  padding-block: 4px;
+  padding-block: 7px;
   padding-inline: 14px;
-}
-
-.member-form-fields :deep(.p-datepicker-dropdown) {
-  min-height: 34px;
 }
 
 .required {
@@ -1565,25 +1619,35 @@ const dataURLtoFile = (dataurl, filename) => {
 
 .id-lookup {
   display: flex;
+  align-items: stretch;
   width: 100%;
   min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--cabinet-line, #bec9c4);
+  border-radius: 12px;
+  background: #fff;
 }
 
-.id-lookup-input {
+.id-lookup-input,
+.id-lookup :deep(.p-inputtext) {
   flex: 1;
   min-width: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
 }
 
 .id-lookup-search {
   flex-shrink: 0;
-  width: 2.75rem;
-  border-radius: 0 12px 12px 0;
-  margin-left: -1px;
-}
-
-.id-lookup:has(.id-lookup-search) :deep(.id-lookup-input),
-.id-lookup:has(.id-lookup-search) :deep(.p-inputtext) {
-  border-radius: 12px 0 0 12px;
+  width: 2.25rem;
+  margin: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-left: 1px solid var(--cabinet-line, #bec9c4) !important;
+  background: transparent !important;
+  color: var(--cabinet-muted, #3f4945) !important;
+  box-shadow: none !important;
 }
 
 .phone-input {
@@ -1592,7 +1656,7 @@ const dataURLtoFile = (dataurl, filename) => {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  min-height: 32px;
+  min-height: 40px;
   border: 1px solid var(--cabinet-line, #bec9c4);
   border-radius: 12px;
   background: #fff;

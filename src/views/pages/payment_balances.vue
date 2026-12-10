@@ -45,7 +45,7 @@ const canQuickSearch = authService.hasAnyPermission([
   "payment_withdraw_user",
 ])
 
-const formatMoney = (value) => `${Math.trunc(Number(value || 0)).toLocaleString("uz-UZ")} so'm`
+const formatMoney = (value) => `${Math.trunc(Number(value || 0)).toLocaleString("en-US")} so'm`
 const normalizeUserNoInput = (value) => {
   const raw = String(value || "").trim().toUpperCase()
   if (/^\d{9}$/.test(raw)) return `AAA${raw}`
@@ -56,34 +56,29 @@ const statCards = [
     key: "overallMoneyInBalances",
     title: "Balanslarda pul",
     subtitle: "Hozirgi qoldiq",
-    icon: "pi pi-wallet",
-    stripe: "border-l-[4px] border-l-emerald-500",
-    iconWrap:
-      "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+    icon: "account_balance_wallet",
+    tone: "tone-green",
   },
   {
     key: "overallSpending",
     title: "Umumiy xarajat",
     subtitle: "Barcha davr",
-    icon: "pi pi-arrow-down",
-    stripe: "border-l-[4px] border-l-blue-500",
-    iconWrap: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+    icon: "south",
+    tone: "tone-blue",
   },
   {
     key: "spendingThisMonth",
     title: "Shu oy xarajat",
     subtitle: "Oy boshidan",
-    icon: "pi pi-calendar",
-    stripe: "border-l-[4px] border-l-amber-500",
-    iconWrap: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+    icon: "calendar_today",
+    tone: "tone-sand",
   },
   {
     key: "spendingThisYear",
     title: "Yillik xarajat",
     subtitle: "1-yanvardan",
-    icon: "pi pi-chart-bar",
-    stripe: "border-l-[4px] border-l-rose-500",
-    iconWrap: "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
+    icon: "monitoring",
+    tone: "tone-rose",
   },
 ]
 
@@ -235,123 +230,132 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="card">
-    <section v-if="canViewOverview" class="payment-balances-overview mb-5">
-      <h2 class="text-base font-semibold text-color mb-1">Umumiy ko'rsatkichlar</h2>
-      <p class="text-color-secondary text-sm mb-4 m-0">
-        Pullik modul bo'yicha jamlanma — balanslar va xarajat dinamikasi.
-      </p>
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div
-          v-for="card in statCards"
-          :key="card.key"
-          class="payment-balances-stat-card surface-card border-1 surface-border rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200 h-full"
-          :class="card.stripe"
-        >
-          <div class="p-4 pl-5">
-            <div class="flex align-items-start justify-content-between gap-3 mb-3">
-              <div class="min-w-0 flex-1 pr-2">
-                <div class="font-semibold text-color leading-snug mb-1">{{ card.title }}</div>
-                <div class="text-color-secondary text-sm leading-normal">{{ card.subtitle }}</div>
-              </div>
-              <div
-                class="w-11 h-11 rounded-xl flex align-items-center justify-content-center shrink-0 text-lg"
-                :class="card.iconWrap"
-                aria-hidden="true"
-              >
-                <i :class="card.icon"></i>
-              </div>
+  <div class="balances-page">
+    <section v-if="canViewOverview" class="bal-overview">
+      <h2>Umumiy ko'rsatkichlar</h2>
+      <p>Pullik modul bo'yicha jamlanma — balanslar va xarajat dinamikasi.</p>
+      <div class="bal-stats">
+        <article v-for="card in statCards" :key="card.key" class="bal-stat" :class="card.tone">
+          <div class="bal-stat-top">
+            <div>
+              <h3>{{ card.title }}</h3>
+              <p>{{ card.subtitle }}</p>
             </div>
-            <div class="text-2xl sm:text-3xl font-bold text-color tabular-nums tracking-tight leading-tight">
-              <span v-if="overviewLoading" class="inline-block min-h-[2rem] animate-pulse text-color-secondary">…</span>
-              <span v-else>{{ formatMoney(overview[card.key]) }}</span>
+            <div class="bal-stat-icon" aria-hidden="true">
+              <span class="material-symbols-outlined">{{ card.icon }}</span>
             </div>
           </div>
-        </div>
+          <div class="bal-stat-value">
+            <span v-if="overviewLoading">…</span>
+            <span v-else>{{ formatMoney(overview[card.key]) }}</span>
+          </div>
+        </article>
       </div>
     </section>
-    <div class="flex justify-between items-center mb-4">
-      <h1 class="text-xl font-semibold">Foydalanuvchi balanslari</h1>
-    </div>
-    <div class="flex flex-wrap items-center gap-2 mb-4" v-if="canQuickSearch || canTopup || canSpend">
-      <InputText
-        v-model="quickUserNo"
-        name="vakolat-payment-balances-user-no"
-        class="payment-balances-quick-user flex-1 min-w-[min(100%,20rem)] max-w-4xl w-full sm:min-w-[28rem]"
-        placeholder="ID karta raqami kiriting (balans bo'lmasa ham)"
-        autocomplete="off"
-        autocapitalize="characters"
-        autocorrect="off"
-        spellcheck="false"
-        data-lpignore="true"
-        data-1p-ignore
-      />
-      <Button label="Qidirish" icon="pi pi-search" severity="secondary" @click="searchFromQuickInput" />
-      <Button v-if="canTopup" label="To'ldirish" icon="pi pi-plus" severity="success" @click="openAction('topup', quickUserNo)" />
-      <Button v-if="canSpend" label="Yechish" icon="pi pi-minus" severity="danger" @click="openAction('spend', quickUserNo)" />
-    </div>
 
-    <DataTable
-      :value="items"
-      :loading="loading"
-      :rows="pageSize"
-      :rowsPerPageOptions="ROWS_PER_PAGE_OPTIONS"
-      :totalRecords="total"
-      :paginator="true"
-      :lazy="true"
-      :first="(page - 1) * pageSize"
-      :sortField="sortField"
-      :sortOrder="sortOrder"
-      @page="onPage"
-      @sort="onSort"
-      responsiveLayout="scroll"
-    >
-      <Column field="userNo" header="ID karta raqami" sortable />
-      <Column header="F.I.Sh">
-        <template #body="slotProps">
-          {{ slotProps.data.member?.USER_NAME || "-" }}
-        </template>
-      </Column>
-      <Column field="balance" header="Balans" sortable />
-      <Column header="Amallar">
-        <template #body="slotProps">
-          <div class="flex gap-2">
-            <Button
-              v-if="canProvideService"
-              icon="pi pi-send"
-              severity="contrast"
-              label="Xizmat ko'rsatish"
-              size="small"
-              @click="openServiceProvision(slotProps.data.userNo)"
-            />
-            <Button
-              v-if="canTopup"
-              icon="pi pi-plus"
-              severity="success"
-              label="To'ldirish"
-              size="small"
-              @click="openAction('topup', slotProps.data.userNo)"
-            />
-            <Button
-              v-if="canSpend"
-              icon="pi pi-minus"
-              severity="danger"
-              label="Yechish"
-              size="small"
-              @click="openAction('spend', slotProps.data.userNo)"
-            />
-            <Button
-              v-if="canViewUserTransactions"
-              icon="pi pi-clock"
-              severity="info"
-              label="Tarix"
-              size="small"
-              @click="openHistory(slotProps.data.userNo)"
-            />
-          </div>
-        </template>
-      </Column>
-    </DataTable>
+    <section class="bal-panel">
+      <header class="bal-panel-head">
+        <h1>Foydalanuvchi balanslari</h1>
+        <p>Foydalanuvchi hisoblarini boshqarish, to'ldirish va xizmat ko'rsatish</p>
+      </header>
+
+      <div class="bal-toolbar" v-if="canQuickSearch || canTopup || canSpend">
+        <label class="bal-search">
+          <span class="material-symbols-outlined">search</span>
+          <InputText
+            v-model="quickUserNo"
+            name="vakolat-payment-balances-user-no"
+            placeholder="ID karta raqami kiriting (balans bo'lmasa ham)"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            data-lpignore="true"
+            data-1p-ignore
+            @keyup.enter="searchFromQuickInput"
+          />
+        </label>
+        <Button class="bal-btn bal-btn-search" @click="searchFromQuickInput">
+          <span class="material-symbols-outlined">search</span>
+          Qidirish
+        </Button>
+        <Button v-if="canTopup" class="bal-btn bal-btn-topup" @click="openAction('topup', quickUserNo)">
+          <span class="material-symbols-outlined">add</span>
+          To'ldirish
+        </Button>
+        <Button v-if="canSpend" class="bal-btn bal-btn-spend" @click="openAction('spend', quickUserNo)">
+          <span class="material-symbols-outlined">remove</span>
+          Yechish
+        </Button>
+      </div>
+
+      <DataTable
+        :value="items"
+        :loading="loading"
+        :rows="pageSize"
+        :rowsPerPageOptions="ROWS_PER_PAGE_OPTIONS"
+        :totalRecords="total"
+        :paginator="true"
+        :lazy="true"
+        :first="(page - 1) * pageSize"
+        :sortField="sortField"
+        :sortOrder="sortOrder"
+        @page="onPage"
+        @sort="onSort"
+        class="bal-table"
+        tableStyle="width: 100%"
+      >
+        <Column field="userNo" header="ID karta raqami" sortable />
+        <Column header="F.I.Sh">
+          <template #body="slotProps">
+            {{ slotProps.data.member?.USER_NAME || "—" }}
+          </template>
+        </Column>
+        <Column field="balance" header="Balans" sortable headerClass="bal-col" bodyClass="bal-col">
+          <template #body="slotProps">
+            {{ formatMoney(slotProps.data.balance) }}
+          </template>
+        </Column>
+        <Column header="Amallar" headerClass="bal-actions" bodyClass="bal-actions">
+          <template #body="slotProps">
+            <div class="bal-row-actions">
+              <Button
+                v-if="canProvideService"
+                class="bal-pill bal-pill-service"
+                @click="openServiceProvision(slotProps.data.userNo)"
+              >
+                <span class="material-symbols-outlined">play_arrow</span>
+                Xizmat ko'rsatish
+              </Button>
+              <Button
+                v-if="canTopup"
+                class="bal-pill bal-pill-topup"
+                @click="openAction('topup', slotProps.data.userNo)"
+              >
+                <span class="material-symbols-outlined">add</span>
+                To'ldirish
+              </Button>
+              <Button
+                v-if="canSpend"
+                class="bal-pill bal-pill-spend"
+                @click="openAction('spend', slotProps.data.userNo)"
+              >
+                <span class="material-symbols-outlined">remove</span>
+                Yechish
+              </Button>
+              <Button
+                v-if="canViewUserTransactions"
+                class="bal-pill bal-pill-history"
+                @click="openHistory(slotProps.data.userNo)"
+              >
+                <span class="material-symbols-outlined">schedule</span>
+                Tarix
+              </Button>
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+    </section>
 
     <Dialog v-model:visible="showHistoryDialog" modal :header="`Balans tarixi: ${selectedUserNo}`" :style="{ width: '760px' }">
       <DataTable :value="historyItems" :loading="historyLoading" responsiveLayout="scroll">
@@ -410,3 +414,332 @@ onMounted(async () => {
     </Dialog>
   </div>
 </template>
+
+<style scoped>
+.balances-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  font-family: 'Commissioner', 'Lato', sans-serif;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.bal-overview h2,
+.bal-panel-head h1 {
+  margin: 0;
+  font-family: 'Red Hat Display', 'Commissioner', sans-serif;
+  font-weight: 600;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.bal-overview h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.bal-overview > p,
+.bal-panel-head p {
+  margin: 4px 0 0;
+  color: var(--cabinet-muted, #3f4945);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.bal-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.bal-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem 1rem 0.9rem;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.bal-stat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bal-stat h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.bal-stat-top p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--cabinet-muted, #5c6b7a);
+}
+
+.bal-stat-icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  flex: 0 0 auto;
+}
+
+.bal-stat-icon .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.bal-stat-value {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-family: 'Red Hat Display', 'Commissioner', sans-serif;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.tone-green {
+  background: #e7f6ee;
+}
+.tone-green .bal-stat-icon {
+  background: #b7e4c7;
+  color: #0f6e4c;
+}
+.tone-green .bal-stat-value {
+  background: #d8f3e4;
+  color: #0b3d2e;
+}
+
+.tone-blue .bal-stat-icon {
+  background: #e7eefc;
+  color: #2563eb;
+}
+.tone-blue .bal-stat-value {
+  background: #f3f6fb;
+}
+
+.tone-sand {
+  background: #fbf6f1;
+}
+.tone-sand .bal-stat-icon {
+  background: #f3e0d4;
+  color: #c2410c;
+}
+.tone-sand .bal-stat-value {
+  background: #f6ebe3;
+}
+
+.tone-rose {
+  background: #fdf2f2;
+}
+.tone-rose .bal-stat-icon {
+  background: #f8d4d4;
+  color: #e11d48;
+}
+.tone-rose .bal-stat-value {
+  background: #fbe4e4;
+}
+
+.bal-panel {
+  padding: 1.25rem 1.25rem 0.5rem;
+  border-radius: 22px;
+  background: var(--cabinet-surface, #fff);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.bal-panel-head h1 {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.bal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 1rem 0 0.75rem;
+}
+
+.bal-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 0.9rem;
+  border-radius: 12px;
+  background: #f4f7fb;
+}
+
+.bal-search .material-symbols-outlined,
+.bal-btn .material-symbols-outlined,
+.bal-pill .material-symbols-outlined {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.bal-search .material-symbols-outlined {
+  color: var(--cabinet-muted, #5c6b7a);
+}
+
+.bal-search :deep(.p-inputtext) {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0.4rem 0;
+}
+
+.bal-btn.p-button,
+.bal-pill.p-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.bal-btn.p-button {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.bal-btn-search.p-button {
+  background: #fff;
+  color: var(--cabinet-ink, #0b1c30);
+  border: 1px solid #d7dee8;
+}
+
+.bal-btn-topup.p-button {
+  background: #005444;
+  color: #fff;
+}
+
+.bal-btn-spend.p-button {
+  background: #fff;
+  color: #e11d48;
+  border: 1px solid #f3b4c0;
+}
+
+.bal-pill.p-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bal-pill-service.p-button {
+  background: #1e293b;
+  color: #fff;
+}
+
+.bal-pill-topup.p-button {
+  background: #d8f3e4;
+  color: #0f6e4c;
+}
+
+.bal-pill-spend.p-button {
+  background: #fde8ea;
+  color: #e11d48;
+}
+
+.bal-pill-history.p-button {
+  background: #f3f5f8;
+  color: #334155;
+}
+
+.bal-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+:deep(.bal-table .p-datatable-thead > tr > th) {
+  padding: 0.85rem 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--cabinet-muted, #5c6b7a);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+:deep(.bal-table .p-datatable-tbody > tr > td) {
+  padding: 0.85rem 1rem;
+  border: 0;
+  border-top: 1px solid #eef2f6;
+  color: var(--cabinet-ink, #0b1c30);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+:deep(.bal-table .p-datatable-tbody > tr:nth-child(even)) {
+  background: #f8fafc;
+}
+
+:deep(.bal-table th.bal-col) {
+  background: #d8f3e4;
+  color: #0f6e4c;
+  border-radius: 10px;
+}
+
+:deep(.bal-table td.bal-col) {
+  font-weight: 600;
+  text-align: center;
+}
+
+:deep(.bal-table th.bal-actions),
+:deep(.bal-table td.bal-actions) {
+  text-align: right;
+}
+
+:deep(.bal-table .p-datatable-column-header-content) {
+  justify-content: flex-start;
+}
+
+:deep(.bal-table th.bal-col .p-datatable-column-header-content),
+:deep(.bal-table th.bal-actions .p-datatable-column-header-content) {
+  justify-content: center;
+}
+
+:deep(.bal-table th.bal-actions .p-datatable-column-header-content) {
+  justify-content: flex-end;
+}
+
+@media (max-width: 1100px) {
+  .bal-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bal-toolbar {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 700px) {
+  .bal-stats {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+

@@ -454,12 +454,44 @@ body {
 .member-record-dialog .p-inputtext,
 .member-record-dialog .p-select,
 .member-record-dialog .p-dropdown,
-.member-record-dialog .p-datepicker,
 .member-record-dialog .p-datepicker-input {
     border-radius: var(--cabinet-radius-md);
     border-color: var(--cabinet-line);
     background: #fff;
-    min-height: 32px;
+    min-height: 40px;
+    box-shadow: none;
+}
+
+.member-record-dialog .p-datepicker:has(.p-datepicker-dropdown) {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: 40px;
+    overflow: hidden;
+    border: 1px solid var(--cabinet-line);
+    border-radius: var(--cabinet-radius-md);
+    background: #fff;
+}
+
+.member-record-dialog .p-datepicker:has(.p-datepicker-dropdown) .p-datepicker-input,
+.member-record-dialog .p-datepicker:has(.p-datepicker-dropdown) .p-inputtext {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+.member-record-dialog .p-datepicker-dropdown,
+.member-record-dialog .p-select-dropdown,
+.member-record-dialog .p-dropdown-trigger {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: var(--cabinet-muted) !important;
+    box-shadow: none !important;
+    width: 2.25rem;
 }
 
 .member-record-dialog .phone-input {
@@ -484,7 +516,7 @@ body {
 .member-record-dialog .phone-code .p-select,
 .member-record-dialog .phone-code .p-dropdown {
     border-radius: 0 !important;
-    min-height: 32px;
+    min-height: 40px;
 }
 
 .member-record-dialog .phone-local {
@@ -522,13 +554,37 @@ body {
     }
 }
 
+.member-record-dialog .id-lookup {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--cabinet-line);
+    border-radius: var(--cabinet-radius-md);
+    background: #fff;
+}
+
+.member-record-dialog .id-lookup .p-inputtext {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
 .member-record-dialog .id-lookup-search.p-button {
-    background: var(--cabinet-bg-low);
-    border-color: var(--cabinet-line);
-    color: var(--cabinet-muted);
+    width: 2.25rem;
+    min-width: 2.25rem;
+    margin: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    border-left: 1px solid var(--cabinet-line) !important;
+    background: transparent !important;
+    color: var(--cabinet-muted) !important;
+    box-shadow: none !important;
 
     &:not(:disabled):hover {
-        color: var(--cabinet-primary);
+        color: var(--cabinet-primary) !important;
+        background: color-mix(in srgb, var(--cabinet-mint) 40%, #fff) !important;
     }
 }
 

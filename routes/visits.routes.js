@@ -264,6 +264,27 @@ module.exports = (nazoratConnection) => {
         query.$or = [{ id: { $in: matchingIds } }, { id: searchRegex }, { userName: searchRegex }]
       }
 
+      if (req.query.sex === "male" || req.query.sex === "female") {
+        const sexValues = req.query.sex === "male"
+          ? ["M", "m", "ERKAK", "Erkak", "MALE", "Male", "0001"]
+          : ["F", "f", "AYOL", "Ayol", "FEMALE", "Female", "0002"]
+        const sexUsers = await cacheCollection
+          .find({ SEX: { $in: sexValues } }, { projection: { USER_NO: 1 } })
+          .limit(8000)
+          .toArray()
+        query.id = { $in: sexUsers.map((user) => user.USER_NO) }
+      }
+
+      if (req.query.presence === "in") {
+        query.$and = [
+          ...(query.$and || []),
+          { $or: [{ ketdi: null }, { ketdi: "" }, { ketdi: { $exists: false } }] },
+        ]
+        if (!query.date && req.query.presenceDate) query.date = req.query.presenceDate
+      } else if (req.query.presence === "out") {
+        query.ketdi = { $nin: [null, ""] }
+      }
+
       const hasFilter = Object.keys(query).length > 0
       const totalPromise = hasFilter ? collection.countDocuments(query) : collection.estimatedDocumentCount()
 
