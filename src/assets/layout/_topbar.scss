@@ -2,19 +2,19 @@
 
 .layout-topbar {
     position: fixed;
-    height: 6rem;
+    height: var(--cabinet-header, 4rem);
     z-index: 997;
     left: 0;
     top: 0;
     width: 100%;
-    padding: 0 2rem;
-    background-color: var(--surface-card);
+    padding: 0 1.25rem;
+    background-color: var(--cabinet-surface, var(--surface-card));
     transition: left var(--layout-section-transition-duration);
     display: flex;
     align-items: center;
 
     .layout-topbar-logo-container {
-        width: 20rem;
+        width: auto;
         display: flex;
         align-items: center;
     }

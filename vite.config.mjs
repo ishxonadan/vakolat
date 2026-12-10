@@ -41,7 +41,9 @@ export default defineConfig({
       },
 
     optimizeDeps: {
-        noDiscovery: true
+        noDiscovery: true,
+        // CJS packages must be listed when noDiscovery is on (browser can't load raw require()).
+        include: ['jsbarcode']
     },
     plugins: [
         vue(),

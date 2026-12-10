@@ -327,15 +327,27 @@
               />
             </div>
 
-            <div class="form-field full-width">
-              <label class="field-label" for="address">Manzil</label>
-              <Textarea
-                id="address"
-                v-model="addrs"
-                rows="2"
+            <div class="form-field">
+              <label class="field-label" for="addrRegion">Viloyat</label>
+              <Dropdown
+                id="addrRegion"
+                v-model="addrRegion"
+                :options="REGION_OPTIONS"
+                placeholder="Viloyatni tanlang"
                 class="w-full"
-                placeholder="Viloyat, tuman, ko'cha, uy"
-                autoResize
+                showClear
+                appendTo="body"
+              />
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="address">Manzil</label>
+              <InputText
+                id="address"
+                v-model="addrRest"
+                class="w-full"
+                placeholder="Tuman, ko'cha, uy"
+                autocomplete="off"
               />
             </div>
           </div>
@@ -354,12 +366,12 @@
         @click="onCloseDialog"
       />
       <div class="form-actions-primary">
-        <Button type="submit" v-if="canManageMembers" label="Saqlash" icon="pi pi-check" severity="success" />
+        <Button type="submit" v-if="canManageMembers" label="Saqlash" icon="pi pi-check" class="form-save-btn" />
         <Button
           v-if="canGenerateUznelId && canManageMembers"
           type="button"
           label="Uznelga sinxronizatsiya"
-          icon="pi pi-cloud-upload"
+          icon="pi pi-sync"
           class="uznel-sync-btn"
           :disabled="!uznelSyncEnabled || syncingUznel"
           :loading="syncingUznel"
@@ -441,7 +453,6 @@ import { useToast } from 'primevue/usetoast'
 import Calendar from 'primevue/calendar'
 import Dropdown from 'primevue/dropdown'
 import Button from 'primevue/button'
-import Textarea from 'primevue/textarea'
 import InputText from 'primevue/inputtext'
 import ConfirmDialog from 'primevue/confirmdialog'
 import { useConfirm } from 'primevue/useconfirm'
@@ -585,6 +596,41 @@ const phoneLocal = ref('')
 const birthday = ref(null)
 const libUseLdate = ref(null)
 const addrs = ref('')
+const REGION_OPTIONS = [
+  'Toshkent shahri',
+  'Toshkent viloyati',
+  'Andijon viloyati',
+  'Buxoro viloyati',
+  "Farg'ona viloyati",
+  'Jizzax viloyati',
+  'Xorazm viloyati',
+  'Namangan viloyati',
+  'Navoiy viloyati',
+  'Qashqadaryo viloyati',
+  "Qoraqalpog'iston Respublikasi",
+  'Samarqand viloyati',
+  'Sirdaryo viloyati',
+  'Surxondaryo viloyati',
+]
+function splitAddress(full) {
+  const text = String(full || '')
+  const region = REGION_OPTIONS.find((r) => text === r || text.startsWith(`${r},`))
+  if (!region) return { region: null, rest: text }
+  return { region, rest: text.slice(region.length).replace(/^,\s*/, '') }
+}
+function composeAddress(region, rest) {
+  const tail = String(rest || '')
+  if (!region) return tail
+  return tail ? `${region}, ${tail}` : region
+}
+const addrRegion = computed({
+  get: () => splitAddress(addrs.value).region,
+  set: (v) => { addrs.value = composeAddress(v, splitAddress(addrs.value).rest) },
+})
+const addrRest = computed({
+  get: () => splitAddress(addrs.value).rest,
+  set: (v) => { addrs.value = composeAddress(splitAddress(addrs.value).region, v) },
+})
 const email = ref('')
 const zipCode = ref('')
 const sex = ref('')
@@ -1285,21 +1331,24 @@ const dataURLtoFile = (dataurl, filename) => {
 .member-form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0;
 }
 
 .member-form-shell {
   display: flex;
-  align-items: flex-start;
-  gap: 1.25rem;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 12px;
 }
 
 .member-form-main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: clamp(6px, 1vh, 12px);
 }
 
 .card-preview-pane {
@@ -1336,15 +1385,18 @@ const dataURLtoFile = (dataurl, filename) => {
 
 .member-form-layout {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  gap: 1.5rem;
-  align-items: stretch;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: clamp(8px, 1.2vh, 16px);
+  align-items: start;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .photo-column {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  min-height: 0;
+  height: auto;
 }
 
 .photo-record-nav {
@@ -1355,26 +1407,30 @@ const dataURLtoFile = (dataurl, filename) => {
 }
 
 .photo-card {
-  border: 1px solid var(--p-content-border-color, var(--surface-border));
-  background: var(--p-content-background, var(--surface-ground));
-  border-radius: 12px;
-  padding: 0.9rem;
+  border: 1px solid #e6ebf2;
+  background: #fff;
+  border-radius: 16px;
+  padding: clamp(8px, 1vh, 14px);
+  display: flex;
+  flex-direction: column;
+  height: auto;
 }
 
 .photo-card-label {
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text-color-secondary);
-  margin-bottom: 0.65rem;
+  color: var(--cabinet-ink, var(--text-color));
+  margin-bottom: 6px;
 }
 
 .photo-preview {
   width: 100%;
-  aspect-ratio: 178 / 189;
-  border-radius: 10px;
+  flex: 0 0 auto;
+  height: clamp(150px, 28vh, 260px);
+  border-radius: 16px;
   overflow: hidden;
-  background: var(--p-surface-100, #f1f5f9);
-  border: 1px solid var(--p-content-border-color, var(--surface-border));
+  background: #eef3fb;
+  border: 0;
 }
 
 .photo-img {
@@ -1399,18 +1455,21 @@ const dataURLtoFile = (dataurl, filename) => {
 }
 
 .photo-placeholder span {
-  font-size: 0.8rem;
+  font-size: 12px;
 }
 
 .photo-buttons {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  margin-top: 0.75rem;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .photo-btn {
   width: 100%;
+  min-height: 32px;
+  padding-block: 4px;
+  font-size: 13px;
 }
 
 .photo-file-input {
@@ -1420,43 +1479,48 @@ const dataURLtoFile = (dataurl, filename) => {
 .member-form-fields {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: clamp(6px, 1vh, 14px);
   min-width: 0;
+  min-height: 0;
 }
 
 .form-section {
-  border: 1px solid var(--p-content-border-color, var(--surface-border));
-  background: var(--p-content-background, var(--surface-card));
-  border-radius: 12px;
-  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid #e6ebf2;
+  background: #fff;
+  border-radius: 16px;
+  padding: clamp(8px, 1.1vh, 16px) clamp(10px, 1.2vh, 16px);
 }
 
 .section-header {
-  margin-bottom: 1rem;
+  margin-bottom: 6px;
 }
 
 .section-header h3 {
   margin: 0;
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-family: 'Red Hat Display', var(--font-family, sans-serif);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--cabinet-ink, var(--text-color));
 }
 
 .section-header p {
-  margin: 0.2rem 0 0;
-  font-size: 0.8rem;
-  color: var(--text-color-secondary);
+  margin: 1px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--cabinet-muted, var(--text-color-secondary));
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem 1rem;
+  gap: clamp(4px, 0.7vh, 12px) clamp(10px, 1vw, 16px);
 }
 
 .form-field {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -1465,9 +1529,30 @@ const dataURLtoFile = (dataurl, filename) => {
 }
 
 .field-label {
-  font-size: 0.8rem;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 600;
-  color: var(--text-color-secondary);
+  color: var(--cabinet-ink, var(--text-color));
+}
+
+.member-form-fields :deep(.p-inputtext),
+.member-form-fields :deep(.p-select),
+.member-form-fields :deep(.p-dropdown),
+.member-form-fields :deep(.p-datepicker-input) {
+  min-height: clamp(32px, 4.2vh, 40px);
+  font-size: 14px;
+  border-radius: 12px;
+}
+
+.member-form-fields :deep(input.p-inputtext),
+.member-form-fields :deep(.p-select-label),
+.member-form-fields :deep(.p-dropdown-label) {
+  padding-block: 4px;
+  padding-inline: 14px;
+}
+
+.member-form-fields :deep(.p-datepicker-dropdown) {
+  min-height: 34px;
 }
 
 .required {
@@ -1492,50 +1577,82 @@ const dataURLtoFile = (dataurl, filename) => {
 .id-lookup-search {
   flex-shrink: 0;
   width: 2.75rem;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+  border-radius: 0 12px 12px 0;
   margin-left: -1px;
 }
 
 .id-lookup:has(.id-lookup-search) :deep(.id-lookup-input),
 .id-lookup:has(.id-lookup-search) :deep(.p-inputtext) {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  border-radius: 12px 0 0 12px;
 }
 
 .phone-input {
   display: flex;
+  align-items: stretch;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
+  min-height: 32px;
+  border: 1px solid var(--cabinet-line, #bec9c4);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
 }
 
 .phone-code {
-  width: 7.6rem;
-  flex-shrink: 0;
+  flex: 0 0 5.25rem;
+  width: 5.25rem;
+  max-width: 5.25rem;
+  min-width: 0;
 }
 
 .phone-input.has-custom-code .phone-code {
-  width: 5.8rem;
+  flex-basis: 4.25rem;
+  width: 4.25rem;
+  max-width: 4.25rem;
 }
 
 .phone-code :deep(.p-dropdown),
 .phone-code :deep(.p-select) {
   width: 100%;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  min-width: 0 !important;
+  max-width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--cabinet-bg-low, #eff4ff);
+  box-shadow: none;
+}
+
+.phone-code :deep(.p-select-label),
+.phone-code :deep(.p-dropdown-label) {
+  padding-inline: 10px 0;
+}
+
+.phone-code :deep(.p-select-dropdown),
+.phone-code :deep(.p-dropdown-trigger) {
+  width: 1.6rem;
 }
 
 .phone-custom-code {
-  width: 4.6rem;
-  flex-shrink: 0;
+  flex: 0 0 4.25rem;
+  width: 4.25rem;
+  min-width: 0;
+  border: 0 !important;
   border-radius: 0 !important;
+  border-left: 1px solid var(--cabinet-line, #bec9c4) !important;
+  box-shadow: none !important;
 }
 
 .phone-local {
-  flex: 1;
+  flex: 1 1 auto;
+  width: 1%;
   min-width: 0;
-  border-top-left-radius: 0 !important;
-  border-bottom-left-radius: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-left: 1px solid var(--cabinet-line, #bec9c4) !important;
+  box-shadow: none !important;
+  padding-inline: 10px 12px !important;
 }
 
 .phone-code-option {
@@ -1553,11 +1670,21 @@ const dataURLtoFile = (dataurl, filename) => {
 
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.6rem;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--p-content-border-color, var(--surface-border));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cabinet-line, var(--surface-border));
+  background: var(--cabinet-surface, var(--surface-card));
+}
+
+.form-actions :deep(.p-button) {
+  min-height: clamp(32px, 4.2vh, 40px);
+  padding-block: clamp(4px, 0.6vh, 8px);
+  padding-inline: 16px;
+  border-radius: 12px;
+  font-size: 14px;
 }
 
 .form-actions-cancel {
@@ -1567,27 +1694,37 @@ const dataURLtoFile = (dataurl, filename) => {
 .form-actions-primary {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 10px;
+}
+
+.form-save-btn.p-button,
+.form-save-btn {
+  background: var(--cabinet-primary, #005444) !important;
+  border-color: var(--cabinet-primary, #005444) !important;
+  color: var(--cabinet-on-primary, #fff) !important;
+  padding-inline: 20px;
+}
+
+.form-save-btn.p-button:enabled:hover {
+  background: color-mix(in srgb, var(--cabinet-primary, #005444) 85%, #000) !important;
 }
 
 .uznel-sync-btn.p-button,
 .uznel-sync-btn {
-  background: #eef6ff !important;
-  border: 1px solid #8ec8f0 !important;
-  color: #1565a8 !important;
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 50%, transparent) !important;
+  border: 1px solid var(--cabinet-line, #bec9c4) !important;
+  color: var(--cabinet-muted, #3f4945) !important;
 }
 
 .uznel-sync-btn.p-button:enabled:hover,
 .uznel-sync-btn:enabled:hover {
-  background: #dceefe !important;
-  border-color: #64b5f6 !important;
-  color: #0d47a1 !important;
+  background: var(--cabinet-bg-low, #eff4ff) !important;
+  color: var(--cabinet-ink, #0b1c30) !important;
 }
 
 .uznel-sync-btn.p-button:disabled,
 .uznel-sync-btn:disabled {
   opacity: 0.5;
-  color: #7aa3c9 !important;
 }
 
 @media (max-width: 1100px) {

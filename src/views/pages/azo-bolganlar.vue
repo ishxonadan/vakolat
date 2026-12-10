@@ -353,7 +353,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
+  <div class="members-page">
     <MemberList
       ref="memberListRef"
       title="A'zo bo'lganlar"
@@ -383,7 +383,7 @@ onMounted(() => {
       :header="isEditMode ? 'Foydalanuvchi ma\'lumotlari' : 'Yangi foydalanuvchi'"
       :modal="true"
       :closable="true"
-      :style="{ width: cardPreviewOpen ? 'min(1680px, 98vw)' : 'min(1240px, 96vw)' }"
+      :style="{ width: cardPreviewOpen ? 'min(1680px, 98vw)' : 'min(1152px, 96vw)' }"
       :breakpoints="{ '960px': '96vw' }"
       class="member-record-dialog member-record-dialog-raised"
       @hide="closeDialog"
@@ -460,11 +460,16 @@ onMounted(() => {
 
 <style>
 .p-dialog-mask:has(.member-record-dialog-raised) {
-  align-items: flex-start;
-  padding-top: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  padding-bottom: calc(2.5rem + 8px);
 }
 
 .member-record-dialog-raised.p-dialog {
-  max-height: calc(100vh - 4.5rem);
+  height: calc(100vh - 2.5rem - 16px);
+  max-height: calc(100vh - 2.5rem - 16px);
+  height: calc(100dvh - 2.5rem - 16px);
+  max-height: calc(100dvh - 2.5rem - 16px);
 }
 </style>

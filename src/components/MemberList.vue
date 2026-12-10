@@ -1,92 +1,134 @@
 <template>
-  <div class="member-registry card">
-    <div class="member-registry-header">
-      <div class="min-w-0">
-        <h2 class="member-registry-title">{{ title }}</h2>
-        <p class="member-registry-subtitle">
-          {{ formattedTotal }} ta yozuv
-        </p>
-      </div>
-      <div class="member-registry-actions">
-        <Button
-          type="button"
-          label="Ustunlar"
-          icon="pi pi-table"
-          severity="secondary"
-          class="member-action-btn"
-          @click="toggleColumns"
-        />
-        <Button
-          type="button"
-          label="Excelga eksport"
-          icon="pi pi-file-excel"
-          severity="secondary"
-          class="member-action-btn"
-          :loading="exporting"
-          @click="$emit('export-excel')"
-        />
-        <Button
-          type="button"
-          label="Yangilash"
-          icon="pi pi-refresh"
-          severity="secondary"
-          class="member-action-btn"
-          :loading="loading"
-          @click="$emit('refresh')"
-        />
-        <Button
-          v-if="showAddButton && canManageMembers"
-          type="button"
-          :label="addLabel"
-          icon="pi pi-plus"
-          class="member-action-btn member-action-btn-primary"
-          @click="$emit('add-member')"
-        />
-      </div>
-    </div>
-
-    <Popover ref="columnsPopover" class="member-columns-popover">
-      <div class="member-columns-panel">
-        <div class="member-columns-panel-title">Ko'rinadigan ustunlar</div>
-        <div
-          v-for="column in allColumns"
-          :key="column.field"
-          class="member-columns-item"
-        >
-          <Checkbox
-            v-model="visibleFields"
-            :inputId="`member-col-${column.field}`"
-            :value="column.field"
-            :disabled="column.always"
-            @change="persistVisibleFields"
-          />
-          <label :for="`member-col-${column.field}`">{{ column.header }}</label>
+  <div class="member-registry">
+    <div class="member-registry-toolbar">
+      <div class="member-registry-header">
+        <div class="min-w-0">
+          <h1 class="member-registry-title">{{ title }}</h1>
+          <p class="member-registry-subtitle">
+            {{ formattedTotal }} ta yozuv
+          </p>
+        </div>
+        <div class="member-registry-actions">
+          <Button
+            type="button"
+            severity="secondary"
+            outlined
+            class="member-action-btn"
+            @click="toggleColumns"
+          >
+            <span class="material-symbols-outlined member-mi" aria-hidden="true">view_column</span>
+            <span>Ustunlar</span>
+          </Button>
+          <Button
+            type="button"
+            severity="secondary"
+            outlined
+            class="member-action-btn"
+            :loading="exporting"
+            @click="$emit('export-excel')"
+          >
+            <span class="material-symbols-outlined member-mi" aria-hidden="true">table_view</span>
+            <span>Excelga eksport</span>
+          </Button>
+          <Button
+            type="button"
+            severity="secondary"
+            outlined
+            class="member-action-btn"
+            :loading="loading"
+            @click="$emit('refresh')"
+          >
+            <span class="material-symbols-outlined member-mi" aria-hidden="true">refresh</span>
+            <span>Yangilash</span>
+          </Button>
+          <Button
+            v-if="showAddButton && canManageMembers"
+            type="button"
+            class="member-action-btn member-action-btn-primary"
+            @click="$emit('add-member')"
+          >
+            <span class="material-symbols-outlined member-mi" aria-hidden="true">add</span>
+            <span>{{ addLabel }}</span>
+          </Button>
         </div>
       </div>
-    </Popover>
 
-    <div class="member-search">
-      <label class="member-search-label" for="member-global-search">Qidiruv</label>
-      <div class="member-search-shell" :class="{ 'is-filled': hasActiveQuery }">
-        <i class="pi pi-search member-search-icon" aria-hidden="true" />
-        <InputText
-          id="member-global-search"
-          :modelValue="searchQuery"
-          class="member-search-input"
-          :placeholder="searchPlaceholder"
-          autocomplete="off"
-          @update:modelValue="onSearchInput"
-          @keydown.enter="applySearchNow"
-        />
-        <button
-          v-if="hasActiveQuery"
-          type="button"
-          class="member-search-clear"
-          aria-label="Tozalash"
-          @click="clearSearch"
-        >
-          <i class="pi pi-times" />
-        </button>
+      <Popover ref="columnsPopover" class="member-columns-popover">
+        <div class="member-columns-panel">
+          <div class="member-columns-panel-title">Ko'rinadigan ustunlar</div>
+          <div
+            v-for="column in allColumns"
+            :key="column.field"
+            class="member-columns-item"
+          >
+            <Checkbox
+              v-model="visibleFields"
+              :inputId="`member-col-${column.field}`"
+              :value="column.field"
+              :disabled="column.always"
+              @change="persistVisibleFields"
+            />
+            <label :for="`member-col-${column.field}`">{{ column.header }}</label>
+          </div>
+        </div>
+      </Popover>
+
+      <div class="member-search-row">
+        <div class="member-search">
+          <label class="member-search-label" for="member-global-search">Qidiruv</label>
+          <div class="member-search-shell" :class="{ 'is-filled': hasActiveQuery }">
+            <span class="material-symbols-outlined member-search-icon" aria-hidden="true">search</span>
+            <InputText
+              id="member-global-search"
+              :modelValue="searchQuery"
+              class="member-search-input"
+              :placeholder="searchPlaceholder"
+              autocomplete="off"
+              @update:modelValue="onSearchInput"
+              @keydown.enter="applySearchNow"
+            />
+            <button
+              v-if="hasActiveQuery"
+              type="button"
+              class="member-search-clear"
+              aria-label="Tozalash"
+              @click="clearSearch"
+            >
+              <i class="pi pi-times" />
+            </button>
+          </div>
+        </div>
+
+        <div class="member-filter-groups">
+          <div class="member-category-chips" role="group" aria-label="Jinsi bo'yicha saralash">
+            <button
+              type="button"
+              class="member-chip"
+              :class="{ 'is-active': genderChip == null }"
+              @click="selectGenderChip(null)"
+            >
+              <span>Barchasi</span>
+            </button>
+            <button
+              type="button"
+              class="member-chip"
+              :class="{ 'is-active': genderChip === 'M' }"
+              @click="selectGenderChip('M')"
+            >
+              <span class="material-symbols-outlined member-mi" aria-hidden="true">male</span>
+              <span>Erkak</span>
+            </button>
+            <button
+              type="button"
+              class="member-chip"
+              :class="{ 'is-active': genderChip === 'F' }"
+              @click="selectGenderChip('F')"
+            >
+              <span class="material-symbols-outlined member-mi" aria-hidden="true">female</span>
+              <span>Ayol</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -155,7 +197,8 @@
         header="Rasm"
         :sortable="false"
         :showFilterMenu="false"
-        :style="columnStyle('PHOTO', '7rem', '6.5rem')"
+        bodyClass="member-photo-td"
+        :style="columnStyle('PHOTO', '112px', '112px')"
       >
         <template #body="{ data }">
           <div class="member-avatar" aria-hidden="true">
@@ -165,7 +208,7 @@
               alt=""
               class="member-avatar-img"
             />
-            <i v-else class="pi pi-user member-avatar-fallback" />
+            <span v-else class="member-avatar-fallback">{{ initialsFor(data) }}</span>
           </div>
         </template>
       </Column>
@@ -197,7 +240,11 @@
         :showFilterMatchModes="false"
         :style="columnStyle('USER_POSITION', '10rem')"
       >
-        <template #body="{ data }">{{ displayPosition(data.USER_POSITION) }}</template>
+        <template #body="{ data }">
+          <span class="member-category-pill" :class="categoryPillClass(data.USER_POSITION)">
+            {{ displayPosition(data.USER_POSITION) }}
+          </span>
+        </template>
         <template #filter="{ filterModel }">
           <MultiSelect
             v-model="filterModel.value"
@@ -395,7 +442,7 @@ const canManageMembers = computed(() => authService.hasPermission('manage_member
 
 const allColumns = [
   { field: 'USER_NO', header: 'ID', always: true },
-  { field: 'PHOTO', header: 'Rasm', hiddenByDefault: true },
+  { field: 'PHOTO', header: 'Rasm' },
   { field: 'USER_NAME', header: 'Ism' },
   { field: 'USER_POSITION', header: 'Toifa' },
   { field: 'CARD_NO', header: 'Karta raqami' },
@@ -496,7 +543,37 @@ const columnsPopover = ref()
 const selectedRow = ref(null)
 const visibleFields = ref([...defaultVisibleFields])
 const columnWidths = ref({})
+const genderChip = ref(null)
 let searchDebounce = null
+
+function selectGenderChip(value) {
+  genderChip.value = value
+  if (value == null) {
+    columnFilterState.value.SEX = { value: null, matchMode: 'in' }
+  } else if (value === 'M') {
+    columnFilterState.value.SEX = { value: ['M', '0001', 'ERKAK', 'Erkak'], matchMode: 'in' }
+  } else {
+    columnFilterState.value.SEX = { value: ['F', '0002', 'AYOL', 'Ayol'], matchMode: 'in' }
+  }
+  emit('apply-search')
+}
+
+function initialsFor(data) {
+  const name = String(data?.USER_NAME || '').trim()
+  if (!name) return '?'
+  const parts = name.split(/\s+/).filter(Boolean)
+  const a = parts[0]?.[0] || ''
+  const b = parts[1]?.[0] || parts[0]?.[1] || ''
+  return `${a}${b}`.toUpperCase()
+}
+
+function categoryPillClass(value) {
+  const label = String(resolveMemberCategoryLabel(value, props.categories) || '').toLowerCase()
+  if (label.includes('talaba')) return 'tone-student'
+  if (label.includes('abitur')) return 'tone-applicant'
+  if (label.includes('ilmiy') || label.includes('xodim')) return 'tone-staff'
+  return 'tone-default'
+}
 
 const textMatchModeOptions = [
   { label: "O'z ichiga oladi", value: 'contains' },
@@ -511,6 +588,7 @@ const columnFilterState = ref({
   USER_NO: { value: null, matchMode: 'contains' },
   USER_NAME: { value: null, matchMode: 'contains' },
   USER_POSITION: { value: null, matchMode: 'in' },
+  SEX: { value: null, matchMode: 'in' },
   CARD_NO: { value: null, matchMode: 'contains' },
   TEL_NO: { value: null, matchMode: 'contains' },
   BIRTHDAY: { value: null, matchMode: 'between' },
@@ -820,7 +898,26 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
 
 <style scoped>
 .member-registry {
-  padding: 1.25rem 1.25rem 0.75rem;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--cabinet-radius-xl, 24px);
+  background: var(--cabinet-surface, #fff);
+  box-shadow: 0 4px 6px -1px rgba(11, 28, 48, 0.05), 0 2px 4px -2px rgba(11, 28, 48, 0.05);
+  font-family: 'Commissioner', 'Lato', sans-serif;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.member-registry-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 24px;
+  background: linear-gradient(
+    to right,
+    var(--cabinet-surface, #fff),
+    var(--cabinet-surface, #fff),
+    color-mix(in srgb, var(--cabinet-mint, #c9eade) 25%, var(--cabinet-surface, #fff))
+  );
 }
 
 .member-registry-header {
@@ -828,21 +925,24 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
-  margin-bottom: 1.15rem;
   flex-wrap: wrap;
 }
 
 .member-registry-title {
   margin: 0;
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: 'Red Hat Display', 'Commissioner', sans-serif;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--cabinet-ink, #0b1c30);
 }
 
 .member-registry-subtitle {
-  margin: 0.2rem 0 0;
-  color: var(--text-color-secondary);
-  font-size: 0.875rem;
+  margin: 0.15rem 0 0;
+  color: var(--cabinet-muted, #3f4945);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
 }
 
 .member-registry-actions {
@@ -853,58 +953,91 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
   justify-content: flex-end;
 }
 
+.member-mi {
+  font-size: 18px;
+  line-height: 1;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
 .member-registry-actions :deep(.member-action-btn.p-button) {
-  min-height: 2.5rem;
-  padding: 0.5rem 0.95rem;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.875rem;
+  min-height: 40px;
+  padding: 8px 14px;
+  gap: 8px;
+  border-radius: var(--cabinet-radius-md, 12px);
+  font-weight: 500;
+  font-size: 13px;
   letter-spacing: 0.01em;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow: none;
+  border-color: transparent;
+  color: var(--cabinet-ink, #0b1c30);
+  background: var(--cabinet-bg-low, #eff4ff);
+}
+
+.member-registry-actions :deep(.member-action-btn.p-button:hover) {
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 70%, #d3e4fe);
+  border-color: transparent;
+  color: var(--cabinet-ink, #0b1c30);
 }
 
 .member-registry-actions :deep(.member-action-btn-primary.p-button) {
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.12),
-    0 2px 8px color-mix(in srgb, var(--p-primary-color, var(--primary-color)) 28%, transparent);
+  background: var(--cabinet-primary, #005444);
+  border-color: var(--cabinet-primary, #005444);
+  color: var(--cabinet-on-primary, #fff);
+}
+
+.member-registry-actions :deep(.member-action-btn-primary.p-button:hover) {
+  background: #0f6e5b;
+  border-color: #0f6e5b;
+  color: #fff;
+}
+
+.member-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .member-search {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  margin-bottom: 1.1rem;
+  gap: 0.4rem;
+  flex: 1 1 20rem;
+  min-width: 16rem;
+  margin: 0;
 }
 
 .member-search-label {
-  font-weight: 600;
-  font-size: 0.8rem;
-  letter-spacing: 0.02em;
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-color-secondary);
+  color: var(--cabinet-muted, #3f4945);
 }
 
 .member-search-shell {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  min-height: 2.85rem;
-  padding: 0 0.85rem;
-  border: 1px solid var(--p-content-border-color, var(--surface-border));
-  border-radius: 12px;
-  background: var(--p-content-background, var(--surface-ground));
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  min-height: 42px;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: var(--cabinet-radius-md, 12px);
+  background: var(--cabinet-bg-low, #eff4ff);
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .member-search-shell:focus-within {
-  border-color: var(--p-primary-color, var(--primary-color));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-primary-color, var(--primary-color)) 18%, transparent);
+  background: var(--cabinet-surface, #fff);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cabinet-primary, #005444) 25%, transparent);
 }
 
 .member-search-icon {
   flex: 0 0 auto;
-  color: var(--text-color-secondary);
-  font-size: 0.95rem;
+  color: var(--cabinet-muted, #3f4945);
+  font-size: 20px;
 }
 
 .member-search-input {
@@ -914,8 +1047,9 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
   border: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
-  padding: 0.65rem 0 !important;
-  font-size: 0.95rem;
+  padding: 0.55rem 0 !important;
+  font-size: 14px;
+  color: var(--cabinet-ink, #0b1c30);
 }
 
 .member-search-clear {
@@ -927,14 +1061,54 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
   height: 1.7rem;
   border: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-color-secondary) 12%, transparent);
-  color: var(--text-color-secondary);
+  background: color-mix(in srgb, var(--cabinet-muted, #3f4945) 12%, transparent);
+  color: var(--cabinet-muted, #3f4945);
   cursor: pointer;
 }
 
 .member-search-clear:hover {
-  color: var(--text-color);
-  background: color-mix(in srgb, var(--text-color-secondary) 22%, transparent);
+  color: var(--cabinet-ink, #0b1c30);
+  background: color-mix(in srgb, var(--cabinet-muted, #3f4945) 22%, transparent);
+}
+
+.member-filter-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.member-category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--cabinet-radius-md, 12px);
+  border: 0;
+  background: var(--cabinet-bg-low, #eff4ff);
+  color: var(--cabinet-muted, #3f4945);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.member-chip:hover {
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 70%, #d3e4fe);
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.member-chip.is-active {
+  background: var(--cabinet-mint, #c9eade);
+  color: var(--cabinet-primary, #005444);
 }
 
 .member-cell-link {
@@ -945,7 +1119,7 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
   color: inherit;
   padding: 0;
   cursor: pointer;
-  text-align: left;
+  text-align: center;
   max-width: 100%;
 }
 
@@ -994,26 +1168,42 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
   cursor: pointer;
 }
 
+:deep(.member-registry-table) {
+  border: 0;
+}
+
 :deep(.member-registry-table .p-datatable-table) {
   table-layout: fixed;
+  border-collapse: collapse;
 }
 
 :deep(.member-registry-table .p-datatable-thead > tr > th) {
   white-space: nowrap;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  padding: 0.7rem 1rem 0.7rem 0.85rem;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 0.75rem 1rem;
   position: relative;
   user-select: none;
   overflow: hidden;
-  border-color: var(--p-content-border-color, var(--surface-border));
+  text-align: center;
+  color: var(--cabinet-muted, #3f4945);
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 80%, #fff);
+  border: 0;
+}
+
+:deep(.member-registry-table .p-datatable-thead > tr > th[aria-sort="ascending"]),
+:deep(.member-registry-table .p-datatable-thead > tr > th[aria-sort="descending"]) {
+  background: var(--cabinet-mint, #c9eade);
+  color: var(--cabinet-primary, #005444);
 }
 
 :deep(.member-registry-table [data-pc-section="headercontent"]),
 :deep(.member-registry-table .p-datatable-column-header-content) {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
   width: 100%;
   min-width: 0;
@@ -1072,13 +1262,13 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
 :deep(.member-registry-table .p-datatable-column-filter-button) {
   position: relative;
   z-index: 3;
-  margin-left: auto;
-  margin-right: 0.35rem;
+  margin-left: 0;
+  margin-right: 0;
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 8px;
-  color: var(--text-color-secondary);
-  opacity: 0.45;
+  color: var(--cabinet-muted, #3f4945);
+  opacity: 1;
   pointer-events: auto;
   transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
 }
@@ -1147,50 +1337,144 @@ defineExpose({ downloadCsv, includePhoto, activeFilters })
 
 :deep(.member-registry-table .p-datatable-tbody > tr) {
   cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+:deep(.member-registry-table .p-datatable-tbody > tr:nth-child(even)) {
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 45%, transparent);
+}
+
+:deep(.member-registry-table .p-datatable-tbody > tr:hover) {
+  background: color-mix(in srgb, var(--cabinet-mint, #c9eade) 25%, transparent) !important;
 }
 
 :deep(.member-registry-table .p-datatable-tbody > tr > td) {
-  padding: 0.85rem 1rem;
-  font-size: 0.975rem;
-  line-height: 1.45;
+  padding: 0.75rem 1rem;
+  font-size: 14px;
+  line-height: 20px;
   vertical-align: middle;
+  text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  border: 0;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+:deep(.member-photo-td) {
+  overflow: visible !important;
+  text-align: center;
+  text-overflow: clip !important;
+  white-space: normal !important;
 }
 
 .member-avatar {
-  width: 5.5rem;
-  height: 5.5rem;
+  width: 80px;
+  height: 80px;
   border-radius: 999px;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--p-content-hover-background, var(--surface-hover)) 80%, transparent);
-  border: 1px solid var(--p-content-border-color, var(--surface-border));
+  background: var(--cabinet-mint, #c9eade);
+  border: 1px solid var(--cabinet-line, #bec9c4);
   flex-shrink: 0;
+  color: var(--cabinet-primary, #005444);
+  font-size: 24px;
+  font-weight: 500;
 }
 
 .member-avatar-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: top center;
   display: block;
 }
 
 .member-avatar-fallback {
-  font-size: 1.75rem;
-  color: var(--text-color-secondary);
+  line-height: 1;
 }
 
-:deep(.member-registry-table .p-datatable-tbody > tr:nth-child(even)) {
-  background: color-mix(in srgb, var(--p-content-hover-background, var(--surface-hover)) 55%, transparent);
+.member-category-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.member-category-pill.tone-student {
+  background: var(--cabinet-mint, #c9eade);
+  color: var(--cabinet-primary, #005444);
+}
+
+.member-category-pill.tone-applicant {
+  background: #dce9ff;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.member-category-pill.tone-staff {
+  background: color-mix(in srgb, var(--metric-amber, #b45309) 18%, transparent);
+  color: var(--metric-amber, #b45309);
+}
+
+.member-category-pill.tone-default {
+  background: var(--cabinet-hover, #eff4ff);
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+:global(.app-dark) .member-category-pill.tone-student {
+  background: color-mix(in srgb, var(--cabinet-primary, #84d6bf) 22%, transparent);
+  color: var(--cabinet-primary, #84d6bf);
+}
+
+:global(.app-dark) .member-category-pill.tone-applicant {
+  background: color-mix(in srgb, #93c5fd 22%, transparent);
+  color: #bfdbfe;
+}
+
+:global(.app-dark) .member-category-pill.tone-staff {
+  background: color-mix(in srgb, #f59e0b 24%, transparent);
+  color: #fbbf24;
+}
+
+:global(.app-dark) .member-category-pill.tone-default {
+  background: var(--cabinet-hover, #1b2b3f);
+  color: var(--cabinet-ink, #d3e4fe);
 }
 
 :deep(.member-registry-table .p-datatable-paginator-bottom) {
-  border-top: 1px solid var(--p-content-border-color, var(--surface-border));
-  padding: 0.65rem 0.25rem;
+  border: 0;
+  padding: 16px 24px;
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 60%, transparent);
+}
+
+:deep(.member-registry-table .p-paginator) {
+  background: transparent;
+}
+
+:deep(.member-registry-table .p-paginator-page),
+:deep(.member-registry-table .p-paginator-prev),
+:deep(.member-registry-table .p-paginator-next),
+:deep(.member-registry-table .p-paginator-first),
+:deep(.member-registry-table .p-paginator-last) {
+  min-width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--cabinet-radius-md, 12px);
+  background: var(--cabinet-surface, #fff);
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+:deep(.member-registry-table .p-paginator-page.p-paginator-page-selected) {
+  background: var(--cabinet-primary, #005444);
+  color: var(--cabinet-on-primary, #fff);
 }
 
 .member-date-filter {

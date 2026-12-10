@@ -421,59 +421,46 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="tashriflar-page p-6 text-gray-900 dark:text-[var(--p-text-color)]">
-    <!-- Statistics Cards - Horizontal Layout -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-      <!-- Today's Stats Card -->
-      <div class="bg-white dark:bg-[var(--p-content-background)] rounded-xl shadow-sm p-6 border border-gray-100 dark:border-[var(--p-content-border-color)] hover:shadow-md transition-shadow">
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-xl bg-blue-50 dark:bg-blue-900/40 flex items-center justify-center flex-shrink-0">
-            <i class="pi pi-calendar text-blue-600 dark:text-blue-400 text-2xl"></i>
-          </div>
-          <div class="flex-1">
-            <h3 class="text-sm font-medium text-gray-500 dark:text-[var(--p-text-muted-color)] mb-1">Bugungi tashriflar</h3>
-            <div class="flex items-baseline gap-3 flex-wrap">
-              <span class="text-3xl font-bold text-gray-900 dark:text-[var(--p-text-color)]">{{ todayStats.total }}</span>
-              <span class="text-sm text-gray-500 dark:text-[var(--p-text-muted-color)]">{{ todayStats.unique }} noyob | {{ todayStats.current }} hozir kutubxonada</span>
-            </div>
-          </div>
+  <div class="tashriflar-page">
+    <div class="visit-stats">
+      <article class="visit-stat">
+        <div class="visit-stat-icon tone-blue">
+          <span class="material-symbols-outlined">calendar_today</span>
         </div>
-      </div>
+        <div class="visit-stat-copy">
+          <h3>Bugungi tashriflar</h3>
+          <p>
+            <strong>{{ todayStats.total }}</strong>
+            <span>{{ todayStats.unique }} noyob | {{ todayStats.current }} hozir kutubxonada</span>
+          </p>
+        </div>
+      </article>
 
-      <!-- Month Stats Card -->
-      <div class="bg-white dark:bg-[var(--p-content-background)] rounded-xl shadow-sm p-6 border border-gray-100 dark:border-[var(--p-content-border-color)] hover:shadow-md transition-shadow">
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-xl bg-green-50 dark:bg-emerald-900/38 flex items-center justify-center flex-shrink-0">
-            <i class="pi pi-chart-line text-green-600 dark:text-emerald-400 text-2xl"></i>
-          </div>
-          <div class="flex-1">
-            <h3 class="text-sm font-medium text-gray-500 dark:text-[var(--p-text-muted-color)] mb-1">Shu oy</h3>
-            <div class="flex items-baseline gap-3 flex-wrap">
-              <span class="text-3xl font-bold text-gray-900 dark:text-[var(--p-text-color)]">{{ monthStats.total }}</span>
-              <span class="text-sm text-gray-500 dark:text-[var(--p-text-muted-color)]">{{ monthStats.unique }} noyob | O'rtacha: {{ monthStats.average }}/kun</span>
-            </div>
-          </div>
+      <article class="visit-stat">
+        <div class="visit-stat-icon tone-green">
+          <span class="material-symbols-outlined">monitoring</span>
         </div>
-      </div>
+        <div class="visit-stat-copy">
+          <h3>Shu oy</h3>
+          <p>
+            <strong>{{ monthStats.total }}</strong>
+            <span>{{ monthStats.unique }} noyob | O'rtacha: {{ monthStats.average }}/kun</span>
+          </p>
+        </div>
+      </article>
 
-      <!-- Period Stats Card with Date Selector -->
-      <div class="bg-white dark:bg-[var(--p-content-background)] rounded-xl shadow-sm p-6 border border-gray-100 dark:border-[var(--p-content-border-color)] hover:shadow-md transition-shadow">
-        <div class="flex items-center gap-4 mb-3">
-          <div class="w-14 h-14 rounded-xl bg-purple-50 dark:bg-purple-900/38 flex items-center justify-center flex-shrink-0">
-            <i class="pi pi-filter text-purple-600 dark:text-purple-400 text-2xl"></i>
-          </div>
-          <div class="flex-1">
-            <h3 class="text-sm font-medium text-gray-500 dark:text-[var(--p-text-muted-color)] mb-1">Tanlangan davr</h3>
-            <div class="flex items-baseline gap-3 flex-wrap">
-              <span class="text-3xl font-bold text-gray-900 dark:text-[var(--p-text-color)]">{{ periodStats.total || 0 }}</span>
-              <span class="text-sm text-gray-500 dark:text-[var(--p-text-muted-color)]" v-if="periodStats.days">
-                {{ periodStats.days }} kun | O'rtacha: {{ periodStats.average }}/kun
-              </span>
-              <span class="text-sm text-gray-500 dark:text-[var(--p-text-muted-color)]" v-else>Davrni tanlang</span>
-            </div>
-          </div>
+      <article class="visit-stat">
+        <div class="visit-stat-icon tone-amber">
+          <span class="material-symbols-outlined">date_range</span>
         </div>
-        <!-- Date Range Selector for Statistics -->
+        <div class="visit-stat-copy">
+          <h3>Tanlangan davr</h3>
+          <p>
+            <strong>{{ periodStats.total || 0 }}</strong>
+            <span v-if="periodStats.days">{{ periodStats.days }} kun | O'rtacha: {{ periodStats.average }}/kun</span>
+            <span v-else>Davrni tanlang</span>
+          </p>
+        </div>
         <Calendar
           v-model="dateRangeStats"
           selectionMode="range"
@@ -481,103 +468,71 @@ onUnmounted(() => {
           dateFormat="dd.mm.yy"
           placeholder="Sana oralig'ini tanlang"
           @date-select="onDateStatsChange"
-          class="w-full text-sm tashriflar-stats-calendar"
+          class="visit-stat-calendar"
         />
-      </div>
+      </article>
     </div>
 
-    <!-- Visits Table -->
-    <div class="bg-white dark:bg-[var(--p-content-background)] rounded-xl shadow-sm overflow-hidden border border-gray-100 dark:border-[var(--p-content-border-color)]">
-      <!-- Cool Header with Gradient -->
-      <div class="bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-900 p-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-4">
-            <div class="w-12 h-12 rounded-lg bg-white/20 flex items-center justify-center backdrop-blur-sm">
-              <i class="pi pi-users text-white text-xl"></i>
-            </div>
-            <div>
-              <h2 class="text-2xl font-bold text-white">Tashriflar ro'yxati</h2>
-              <p class="text-blue-100 text-sm mt-1">Kutubxona tashrif qiluvchilar ma'lumotlari (eng oxirgi avval)</p>
-            </div>
+    <section class="visit-registry">
+      <div class="visit-toolbar">
+        <div class="visit-toolbar-head">
+          <div>
+            <h2>Tashriflar ro'yxati</h2>
+            <p>Kutubxona tashrif qiluvchilar ma'lumotlari (eng oxirgi avval)</p>
           </div>
-          
-          <!-- Filters in Header -->
-          <div class="flex items-center gap-3">
-            <!-- Auto-refresh controls -->
-            <div class="flex items-center gap-2 mr-2">
-              <Button
-                v-if="!autoRefreshEnabled"
-                icon="pi pi-play"
-                @click="startAutoRefresh"
-                severity="success"
-                rounded
-                text
-                class="w-10 h-10"
-                v-tooltip.bottom="'Avtomatik yangilashni yoqish'"
-              />
-              <Button
-                v-if="autoRefreshEnabled"
-                icon="pi pi-pause"
-                @click="stopAutoRefresh"
-                severity="warning"
-                rounded
-                text
-                class="w-10 h-10"
-                v-tooltip.bottom="'Avtomatik yangilashni to\'xtatish'"
-              />
-              <Button
-                icon="pi pi-refresh"
-                @click="manualRefresh"
-                severity="info"
-                rounded
-                text
-                class="w-10 h-10"
-                v-tooltip.bottom="'Qo\'lda yangilash'"
-              />
-            </div>
-
-            <!-- Search -->
-            <div class="relative" style="min-width: 250px;">
-              <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-blue-300 z-10"></i>
-              <InputText
-                v-model="searchQuery"
-                placeholder="Ism yoki ID..."
-                @keyup.enter="onSearch"
-                class="w-full bg-white/10 border-white/20 text-white placeholder:text-blue-200 focus:bg-white/20"
-                style="padding-left: 2.5rem;"
-              />
-            </div>
-
-            <!-- Date Range Filter -->
-            <Calendar
-              v-model="dateRangeFilter"
-              selectionMode="range"
-              :manualInput="false"
-              dateFormat="dd.mm.yy"
-              placeholder="Sana filtri"
-              @date-select="onDateFilterChange"
-              class="tashriflar-toolbar-calendar"
-            />
-
-            <!-- Search Button -->
+          <div class="visit-toolbar-icons">
             <Button
-              icon="pi pi-search"
-              label="Qidirish"
-              @click="onSearch"
-              severity="info"
-              class="bg-white/20 border-white/30 text-white hover:bg-white/30"
-            />
-
-            <!-- Clear Button -->
+              v-if="!autoRefreshEnabled"
+              class="visit-icon-btn"
+              @click="startAutoRefresh"
+              v-tooltip.bottom="'Avtomatik yangilashni yoqish'"
+            >
+              <span class="material-symbols-outlined visit-mi">play_arrow</span>
+            </Button>
             <Button
-              icon="pi pi-filter-slash"
-              label="Tozalash"
-              @click="clearFilters"
-              severity="secondary"
-              outlined
-              class="border-white/30 text-white hover:bg-white/10"
-            />
+              v-if="autoRefreshEnabled"
+              class="visit-icon-btn"
+              @click="stopAutoRefresh"
+              v-tooltip.bottom="'Avtomatik yangilashni to\'xtatish'"
+            >
+              <span class="material-symbols-outlined visit-mi">pause</span>
+            </Button>
+            <Button
+              class="visit-icon-btn"
+              @click="manualRefresh"
+              v-tooltip.bottom="'Qo\'lda yangilash'"
+            >
+              <span class="material-symbols-outlined visit-mi">refresh</span>
+            </Button>
           </div>
+        </div>
+
+        <div class="visit-toolbar-filters">
+          <label class="visit-search">
+            <span class="material-symbols-outlined">search</span>
+            <InputText
+              v-model="searchQuery"
+              placeholder="Ism yoki ID..."
+              @keyup.enter="onSearch"
+            />
+          </label>
+          <Calendar
+            v-model="dateRangeFilter"
+            selectionMode="range"
+            :manualInput="false"
+            dateFormat="dd.mm.yy"
+            placeholder="Sana filtri"
+            @date-select="onDateFilterChange"
+            class="visit-filter-calendar"
+          />
+          <Button class="visit-action-btn visit-action-btn-primary" @click="onSearch">
+            <span class="material-symbols-outlined visit-mi">search</span>
+            Qidirish
+          </Button>
+          <Button class="visit-action-btn" @click="clearFilters">
+            <span class="material-symbols-outlined visit-mi">filter_alt_off</span>
+            Tozalash
+          </Button>
         </div>
       </div>
 
@@ -595,10 +550,10 @@ onUnmounted(() => {
         paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
         :rowsPerPageOptions="ROWS_PER_PAGE_OPTIONS"
         currentPageReportTemplate="{first}–{last} / {totalRecords}"
-        class="tashriflar-table"
+        class="visit-table"
         tableStyle="width: 100%"
       >
-        <Column field="userName" header="Tashrif buyuruvchi" style="width: 38%">
+        <Column field="userName" header="Tashrif buyuruvchi" headerClass="visit-col-person" bodyClass="visit-col-person" style="width: 46%">
           <template #body="{ data }">
             <div class="visit-person">
               <img
@@ -648,7 +603,7 @@ onUnmounted(() => {
           </template>
         </Column>
       </DataTable>
-    </div>
+    </section>
 
     <VisitUserDialog
       v-model:visible="showUserDialog"
@@ -660,53 +615,301 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-:deep(.tashriflar-table .p-datatable-thead > tr > th) {
-  background: #f8fafc;
-  color: #64748b;
-  font-weight: 650;
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0.7rem 0.85rem;
-  border-bottom: 1px solid #e2e8f0;
+.tashriflar-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  font-family: 'Commissioner', 'Lato', sans-serif;
+  color: var(--cabinet-ink, #0b1c30);
 }
 
-:deep(.tashriflar-table .p-datatable-tbody > tr > td) {
-  padding: 0.55rem 0.85rem;
-  vertical-align: middle;
+.visit-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
 }
 
-:deep(.tashriflar-table .p-datatable-tbody > tr) {
+.visit-stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 1.25rem 1.35rem;
+  border-radius: var(--cabinet-radius-xl, 24px);
+  background: var(--cabinet-surface, #fff);
+  box-shadow: 0 4px 6px -1px rgba(11, 28, 48, 0.05), 0 2px 4px -2px rgba(11, 28, 48, 0.05);
+}
+
+.visit-stat-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--cabinet-radius-md, 12px);
+}
+
+.visit-stat-icon .material-symbols-outlined {
+  font-size: 22px;
+}
+
+.visit-stat-icon.tone-blue {
+  background: color-mix(in srgb, var(--metric-blue, #2563eb) 12%, transparent);
+  color: var(--metric-blue, #2563eb);
+}
+
+.visit-stat-icon.tone-green {
+  background: color-mix(in srgb, var(--metric-green, #047857) 12%, transparent);
+  color: var(--metric-green, #047857);
+}
+
+.visit-stat-icon.tone-amber {
+  background: color-mix(in srgb, var(--metric-amber, #b45309) 12%, transparent);
+  color: var(--metric-amber, #b45309);
+}
+
+.visit-stat-copy {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.visit-stat-copy h3 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--cabinet-muted, #3f4945);
+}
+
+.visit-stat-copy p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem 0.7rem;
+  margin: 0.2rem 0 0;
+}
+
+.visit-stat-copy strong {
+  font-family: 'Red Hat Display', 'Commissioner', sans-serif;
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 600;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.visit-stat-copy span {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--cabinet-muted, #3f4945);
+}
+
+.visit-stat-calendar {
+  flex: 1 0 100%;
+}
+
+.visit-registry {
+  overflow: hidden;
+  border-radius: var(--cabinet-radius-xl, 24px);
+  background: var(--cabinet-surface, #fff);
+  box-shadow: 0 4px 6px -1px rgba(11, 28, 48, 0.05), 0 2px 4px -2px rgba(11, 28, 48, 0.05);
+}
+
+.visit-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 24px;
+  background: linear-gradient(
+    to right,
+    var(--cabinet-surface, #fff),
+    var(--cabinet-surface, #fff),
+    color-mix(in srgb, var(--cabinet-mint, #c9eade) 25%, var(--cabinet-surface, #fff))
+  );
+}
+
+.visit-toolbar-head,
+.visit-toolbar-filters,
+.visit-toolbar-icons {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.visit-toolbar-head {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.visit-toolbar h2 {
+  margin: 0;
+  font-family: 'Red Hat Display', 'Commissioner', sans-serif;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.visit-toolbar-head p {
+  margin: 0.15rem 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--cabinet-muted, #3f4945);
+}
+
+.visit-mi {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.visit-toolbar-filters {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.visit-search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1 1 16rem;
+  min-width: 14rem;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border-radius: var(--cabinet-radius-md, 12px);
+  background: var(--cabinet-bg-low, #eff4ff);
+}
+
+.visit-search .material-symbols-outlined {
+  color: var(--cabinet-muted, #3f4945);
+  font-size: 20px;
+}
+
+.visit-search :deep(.p-inputtext) {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0.45rem 0;
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.visit-icon-btn.p-button,
+.visit-action-btn.p-button {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--cabinet-radius-md, 12px);
+  background: var(--cabinet-bg-low, #eff4ff);
+  color: var(--cabinet-ink, #0b1c30);
+  box-shadow: none;
+}
+
+.visit-icon-btn.p-button {
+  width: 40px;
+  padding: 0;
+}
+
+.visit-action-btn.p-button {
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.visit-action-btn-primary.p-button {
+  background: var(--cabinet-primary, #005444);
+  color: var(--cabinet-on-primary, #fff);
+}
+
+.visit-icon-btn.p-button:hover,
+.visit-action-btn.p-button:hover {
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 70%, #d3e4fe);
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.visit-action-btn-primary.p-button:hover {
+  background: #0f6e5b;
+  color: #fff;
+}
+
+.visit-filter-calendar {
+  flex: 0 1 14rem;
+}
+
+:deep(.visit-filter-calendar .p-inputtext),
+:deep(.visit-stat-calendar .p-inputtext),
+:deep(.visit-filter-calendar input),
+:deep(.visit-stat-calendar input) {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--cabinet-radius-md, 12px);
+  background: var(--cabinet-bg-low, #eff4ff);
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+:deep(.visit-table .p-datatable-thead > tr > th) {
+  padding: 0.85rem 1.25rem;
+  text-align: left;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--cabinet-muted, #3f4945);
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 80%, #fff);
+  border: 0;
+}
+
+:deep(.visit-table .p-datatable-column-header-content) {
+  justify-content: flex-start;
+}
+
+:deep(.visit-table .p-datatable-tbody > tr) {
   cursor: pointer;
 }
 
-:deep(.tashriflar-table .p-datatable-tbody > tr:hover) {
-  background: #f8fafc;
+:deep(.visit-table .p-datatable-tbody > tr:nth-child(even)) {
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 45%, transparent);
+}
+
+:deep(.visit-table .p-datatable-tbody > tr:hover) {
+  background: color-mix(in srgb, var(--cabinet-mint, #c9eade) 25%, transparent);
+}
+
+:deep(.visit-table .p-datatable-tbody > tr > td) {
+  padding: 0.85rem 1.25rem;
+  text-align: left;
+  vertical-align: middle;
+  border: 0;
+  color: var(--cabinet-ink, #0b1c30);
+  font-size: 15px;
+  line-height: 22px;
 }
 
 .visit-person {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 16px;
   min-width: 0;
 }
 
 .visit-avatar {
-  width: 5.5rem;
-  height: 5.5rem;
+  width: 120px;
+  height: 120px;
   border-radius: 999px;
   object-fit: cover;
+  object-position: center top;
   flex-shrink: 0;
-  background: #dbeafe;
-  border: 1px solid var(--p-content-border-color, var(--surface-border));
+  background: var(--cabinet-mint, #c9eade);
 }
 
 .visit-avatar-empty {
   display: grid;
   place-items: center;
-  color: #1d4ed8;
-  font-weight: 700;
-  font-size: 1.75rem;
+  color: var(--cabinet-primary, #005444);
+  font-weight: 600;
+  font-size: 36px;
 }
 
 .visit-person-text {
@@ -719,79 +922,78 @@ onUnmounted(() => {
 }
 
 .visit-person-text strong {
-  font-size: 0.92rem;
-  font-weight: 650;
-  color: var(--p-text-color, #0f172a);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--cabinet-ink, #0b1c30);
 }
 
-.visit-person-text small,
+.visit-person-text small {
+  margin-top: 4px;
+  color: var(--cabinet-muted, #3f4945);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .visit-meta,
 .visit-time {
-  color: var(--p-text-muted-color, #64748b);
-  font-size: 0.8rem;
+  color: var(--cabinet-ink, #0b1c30);
+  font-size: 15px;
+  line-height: 22px;
 }
 
 .visit-time {
   font-variant-numeric: tabular-nums;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
 }
 
-:deep(.p-paginator) {
-  padding: 1rem;
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
+:deep(.visit-table .p-tag) {
+  border-radius: var(--cabinet-radius-md, 12px);
+  padding: 6px 12px;
+  background: var(--cabinet-bg-low, #eff4ff);
+  color: var(--cabinet-ink, #0b1c30);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-/* Header toolbar datepicker (gradient strip) */
-:deep(.tashriflar-toolbar-calendar .p-inputtext),
-:deep(.tashriflar-toolbar-calendar input) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: white;
+:deep(.visit-table .p-tag-success) {
+  background: var(--cabinet-mint, #c9eade);
+  color: var(--cabinet-primary, #005444);
 }
 
-:deep(.tashriflar-toolbar-calendar .p-inputtext::placeholder),
-:deep(.tashriflar-toolbar-calendar input::placeholder) {
-  color: rgba(255, 255, 255, 0.6);
+:deep(.visit-table .p-datatable-paginator-bottom) {
+  border: 0;
+  padding: 16px 24px;
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 60%, transparent);
+}
+
+:deep(.visit-table .p-paginator) {
+  background: transparent;
+  border: 0;
+}
+
+:deep(.visit-table .p-paginator-page),
+:deep(.visit-table .p-paginator-prev),
+:deep(.visit-table .p-paginator-next),
+:deep(.visit-table .p-paginator-first),
+:deep(.visit-table .p-paginator-last) {
+  min-width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--cabinet-radius-md, 12px);
+  background: var(--cabinet-surface, #fff);
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+:deep(.visit-table .p-paginator-page.p-paginator-page-selected) {
+  background: var(--cabinet-primary, #005444);
+  color: var(--cabinet-on-primary, #fff);
+}
+
+@media (max-width: 1100px) {
+  .visit-stats {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
 
-<!-- Qora tema: Prime semantic tokenlar (jadval, paginator, dialog, kalendar) -->
-<style>
-.app-dark .tashriflar-page .p-datatable .p-datatable-thead > tr > th {
-  background: var(--p-surface-800);
-  color: var(--p-text-muted-color);
-  border-bottom-color: var(--p-content-border-color);
-}
-
-.app-dark .tashriflar-page .p-datatable .p-datatable-tbody > tr {
-  background: var(--p-surface-950);
-}
-
-.app-dark .tashriflar-page .p-datatable .p-datatable-tbody > tr > td {
-  color: var(--p-text-color);
-  border-color: var(--p-content-border-color);
-}
-
-.app-dark .tashriflar-page .p-datatable .p-datatable-tbody > tr:hover {
-  background: var(--p-content-hover-background);
-}
-
-.app-dark .tashriflar-page .p-paginator {
-  background: var(--p-surface-800);
-  border-top-color: var(--p-content-border-color);
-  color: var(--p-text-color);
-}
-
-.app-dark .tashriflar-page .tashriflar-stats-calendar .p-inputtext,
-.app-dark .tashriflar-page .tashriflar-stats-calendar input {
-  background: var(--p-surface-800);
-  color: var(--p-text-color);
-  border-color: var(--p-content-border-color);
-}
-
-.app-dark .tashriflar-page .tashriflar-stats-calendar .p-inputtext::placeholder,
-.app-dark .tashriflar-page .tashriflar-stats-calendar input::placeholder {
-  color: var(--p-text-muted-color);
-}
-</style>

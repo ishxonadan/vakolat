@@ -41,6 +41,12 @@ const menuItems = [
             to: '/tickets',
             requiredPermissions: ['view_tickets']
           },
+          {
+            label: "Onlayn a'zo",
+            icon: 'pi pi-fw pi-globe',
+            to: '/onlayn-royxatdan-otganlar',
+            requiredPermissions: ['view_members']
+          },
 
           {
             label: "Tashriflar",
@@ -55,12 +61,6 @@ const menuItems = [
             requiredPermissions: ['view_statistics']
           },
 
-          {
-            label: "Onlayn ro'yxatdan o'tganlar",
-            icon: 'pi pi-fw pi-globe',
-            to: '/onlayn-royxatdan-otganlar',
-            requiredPermissions: ['view_members']
-          },
           {
             label: "Toifalar",
             icon: 'pi pi-fw pi-bookmark',
@@ -398,9 +398,5 @@ const logout = () => {
 
 .layout-menu-version {
   margin-top: auto;
-  padding: 0.75rem 1rem 0.5rem 1rem;
-  font-size: 0.8rem;
-  color: var(--text-color-secondary);
-  border-top: 1px solid var(--surface-border);
 }
 </style>

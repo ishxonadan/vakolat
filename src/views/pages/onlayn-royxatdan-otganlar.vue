@@ -268,7 +268,7 @@ onMounted(() => {
   <div>
     <MemberList
       ref="memberListRef"
-      title="Onlayn ro'yxatdan o'tganlar"
+      title="Onlayn a'zo"
       :members="members"
       :loading="loading"
       :exporting="exporting"
@@ -296,7 +296,7 @@ onMounted(() => {
       :header="isEditMode ? 'Foydalanuvchi ma\'lumotlari' : 'Yangi foydalanuvchi'"
       :modal="true"
       :closable="true"
-      :style="{ width: cardPreviewOpen ? 'min(1680px, 98vw)' : 'min(1240px, 96vw)' }"
+      :style="{ width: cardPreviewOpen ? 'min(1680px, 98vw)' : 'min(1152px, 96vw)' }"
       :breakpoints="{ '960px': '96vw' }"
       class="member-record-dialog"
       @hide="closeDialog"

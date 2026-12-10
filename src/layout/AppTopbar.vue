@@ -1,6 +1,5 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
-import AppConfigurator from './AppConfigurator.vue';
 import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import authService from '@/service/auth.service';
@@ -110,20 +109,15 @@ const returnToAdmin = () => {
       <button class="layout-menu-button layout-topbar-action" @click="onMenuToggle">
         <i class="pi pi-bars"></i>
       </button>
-      <router-link to="/" class="layout-topbar-logo">
-        <img :src="isDarkTheme ? '/logo_dark.svg' : '/logo.svg'" height="172" width="172" alt="" />
+      <router-link to="/" class="layout-topbar-logo" aria-label="Vakolat bosh sahifa">
+        <img :src="isDarkTheme ? '/logo_dark-crop.svg' : '/logo-crop.svg'" alt="Vakolat" />
       </router-link>
     </div>
 
     <div class="layout-topbar-actions">
-      <div class="layout-config-menu">
-        <button type="button" class="layout-topbar-action" @click="toggleDarkMode">
-          <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]"></i>
-        </button>
-        <div class="relative">
-          <AppConfigurator />
-        </div>
-      </div>
+      <button type="button" class="layout-topbar-action" @click="toggleDarkMode" title="Mavzu">
+        <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]"></i>
+      </button>
 
       <button
         class="layout-topbar-menu-button layout-topbar-action"
@@ -138,33 +132,33 @@ const returnToAdmin = () => {
             v-if="isImpersonating"
             @click="returnToAdmin"
             type="button"
-            class="mr-3 shrink-0 rounded-md bg-orange-500 px-2.5 py-1.5 text-sm font-medium text-white hover:bg-orange-600 flex items-center gap-2"
+            class="mr-3 shrink-0 rounded-full bg-orange-500 px-2.5 py-1.5 text-sm font-medium text-white hover:bg-orange-600 flex items-center gap-2"
             title="Admin hisobiga qaytish"
           >
             <i class="pi pi-arrow-left text-sm"></i>
             <span class="hidden xl:inline">Adminga qaytish</span>
           </button>
 
-          <div v-if="currentUser" class="topbar-user-cluster flex items-center gap-2 sm:gap-3 min-w-0">
+          <div v-if="currentUser" class="topbar-user-cluster flex items-center gap-3 min-w-0">
             <div
-              class="topbar-user-avatar hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-xs font-semibold text-primary"
+              class="topbar-user-avatar hidden sm:flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[13px] font-medium"
               aria-hidden="true"
             >
               {{ userInitials }}
             </div>
-            <div class="topbar-user-meta flex min-w-0 flex-col text-right leading-tight">
-              <span class="truncate text-sm font-semibold text-surface-900 dark:text-surface-0">
+            <div class="topbar-user-meta flex min-w-0 flex-col text-left leading-tight">
+              <span class="truncate text-[13px] font-medium leading-tight">
                 {{ displayFullName }}
               </span>
               <span
                 v-if="displayPosition"
-                class="truncate text-xs text-surface-500 dark:text-surface-400"
+                class="truncate text-[11px] font-medium leading-tight text-[var(--cabinet-muted)]"
               >
                 {{ displayPosition }}
               </span>
               <span
                 v-else-if="currentUser.nickname"
-                class="truncate text-xs text-surface-500 dark:text-surface-400"
+                class="truncate text-[11px] font-medium leading-tight text-[var(--cabinet-muted)]"
               >
                 @{{ currentUser.nickname }}
               </span>
@@ -192,16 +186,23 @@ const returnToAdmin = () => {
 
 <style scoped>
 .topbar-user-cluster {
-  border-left: 1px solid var(--surface-border, rgba(0, 0, 0, 0.08));
-  padding-left: 0.75rem;
-  margin-left: 0.25rem;
+  padding: 4px 4px 4px 12px;
+  margin-left: 4px;
+  border-radius: var(--cabinet-radius, 16px);
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 70%, transparent);
+  color: var(--cabinet-ink, #0b1c30);
+}
+
+.topbar-user-avatar {
+  background: var(--cabinet-mint, #c9eade);
+  color: var(--cabinet-primary, #005444);
 }
 
 @media (max-width: 991px) {
   .topbar-user-cluster {
-    border-left: none;
-    padding-left: 0;
+    padding: 0;
     margin-left: 0;
+    background: none;
   }
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
-import { onBeforeMount, ref, watch } from 'vue';
+import { computed, onBeforeMount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 const route = useRoute();
@@ -66,20 +66,75 @@ function itemClick(event, item) {
 function checkActiveRoute(item) {
     return route.path === item.to;
 }
+
+function routeInItem(item) {
+    if (!item) return false;
+    const to = item.to;
+    if (to && (route.path === to || route.path.startsWith(`${to}/`))) return true;
+    return Array.isArray(item.items) && item.items.some(routeInItem);
+}
+
+const sectionHasActiveChild = computed(() => Boolean(props.item?.items) && routeInItem(props.item));
+
+const SYMBOL_BY_LABEL = {
+    'Xodimlar boshqaruvi': 'badge',
+    Kategoriyalar: 'sell',
+    Hujjatlar: 'article',
+    'Akademik daraja': 'school',
+    "To'liq matnga ruxsat": 'public'
+};
+
+const SYMBOL_BY_ICON = {
+    'pi-home': 'home',
+    'pi-user': 'group',
+    'pi-users': 'groups',
+    'pi-tags': 'confirmation_number',
+    'pi-chart-bar': 'bar_chart',
+    'pi-chart-line': 'trending_up',
+    'pi-chart-pie': 'pie_chart',
+    'pi-globe': 'language',
+    'pi-bookmark': 'bookmark',
+    'pi-building': 'domain',
+    'pi-wallet': 'payments',
+    'pi-send': 'send',
+    'pi-credit-card': 'credit_card',
+    'pi-briefcase': 'work',
+    'pi-history': 'history',
+    'pi-book': 'description',
+    'pi-language': 'translate',
+    'pi-list': 'list',
+    'pi-id-card': 'id_card',
+    'pi-key': 'key',
+    'pi-sitemap': 'account_tree',
+    'pi-sliders-h': 'tune',
+    'pi-cog': 'settings',
+    'pi-sign-out': 'logout'
+};
+
+const symbol = computed(() => {
+    const item = props.item || {};
+    if (item.symbol) return item.symbol;
+    if (SYMBOL_BY_LABEL[item.label]) return SYMBOL_BY_LABEL[item.label];
+    const iconClass = String(item.icon || '')
+        .split(/\s+/)
+        .find((c) => c.startsWith('pi-') && c !== 'pi-fw');
+    return SYMBOL_BY_ICON[iconClass] || null;
+});
 </script>
 
 <template>
     <li :class="{ 'layout-root-menuitem': root, 'active-menuitem': isActiveMenu }">
         <div v-if="root && item.visible !== false" class="layout-menuitem-root-text">{{ item.label }}</div>
-        <a v-if="(!item.to || item.items) && item.visible !== false" :href="item.url" @click="itemClick($event, item, index)" :class="item.class" :target="item.target" tabindex="0">
-            <i :class="item.icon" class="layout-menuitem-icon"></i>
+        <a v-if="(!item.to || item.items) && item.visible !== false" :href="item.url" @click="itemClick($event, item, index)" :class="[item.class, { 'section-active': sectionHasActiveChild }]" :target="item.target" tabindex="0">
+            <span v-if="symbol" class="material-symbols-outlined layout-menuitem-icon" aria-hidden="true">{{ symbol }}</span>
+            <i v-else :class="item.icon" class="layout-menuitem-icon"></i>
             <span class="layout-menuitem-text">{{ item.label }}</span>
-            <i class="pi pi-fw pi-angle-down layout-submenu-toggler" v-if="item.items"></i>
+            <span v-if="item.items" class="material-symbols-outlined layout-submenu-toggler" aria-hidden="true">expand_more</span>
         </a>
         <router-link v-if="item.to && !item.items && item.visible !== false" @click="itemClick($event, item, index)" :class="[item.class, { 'active-route': checkActiveRoute(item) }]" tabindex="0" :to="item.to">
-            <i :class="item.icon" class="layout-menuitem-icon"></i>
+            <span v-if="symbol" class="material-symbols-outlined layout-menuitem-icon" aria-hidden="true">{{ symbol }}</span>
+            <i v-else :class="item.icon" class="layout-menuitem-icon"></i>
             <span class="layout-menuitem-text">{{ item.label }}</span>
-            <i class="pi pi-fw pi-angle-down layout-submenu-toggler" v-if="item.items"></i>
         </router-link>
         <Transition v-if="item.items && item.visible !== false" name="layout-submenu">
             <ul v-show="root ? true : isActiveMenu" class="layout-submenu">

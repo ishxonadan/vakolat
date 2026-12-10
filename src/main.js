@@ -3,8 +3,10 @@ import App from './App.vue';
 import router from './router';
 
 import { definePreset } from '@primeuix/styled';
+import { updatePreset } from '@primevue/themes';
 import Aura from '@primevue/themes/aura';
 import PrimeVue from 'primevue/config';
+import { vakolatPreset } from '@/layout/vakolat-theme';
 
 /** Dark mode: brighter than stock Aura zinc, slight cool slate tint (not flat gray/black). */
 const AuraSoftDark = definePreset(Aura, {
@@ -38,5 +40,6 @@ app.use(PrimeVue, {
 });
 app.use(ToastService);
 app.use(ConfirmationService);
+updatePreset(vakolatPreset);
 
 app.mount('#app');
