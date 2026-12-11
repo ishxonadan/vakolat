@@ -33,7 +33,7 @@
 
     <div class="id-card-footer">
       <img v-if="barcodeSrc" class="id-bars" :src="barcodeSrc" alt="" />
-      <div class="id-expiry">{{ expiryDisplay }}</div>
+      <div class="id-expiry" :class="{ 'is-expired': expiryPast }">{{ expiryDisplay }}</div>
       <div class="id-barcode-text">{{ barcodeValue }}</div>
     </div>
   </div>
@@ -43,7 +43,7 @@
 <script setup>
 import { computed } from 'vue'
 import { generateBarcode } from '@/utils/barcode'
-import { formatExpiry, splitUserName, toNewUzbekLatin } from '@/utils/printMemberCard'
+import { formatExpiry, isExpiryPast, splitUserName, toNewUzbekLatin } from '@/utils/printMemberCard'
 import { resolveMemberCategoryLabel } from '@/utils/memberCategories'
 
 const props = defineProps({
@@ -72,6 +72,7 @@ const kafedraDisplay = computed(() => {
 const barcodeValue = computed(() => String(props.cardNo || props.userNo || '').trim())
 
 const expiryDisplay = computed(() => formatExpiry(props.expiryYyyymmdd) || '—')
+const expiryPast = computed(() => isExpiryPast(props.expiryYyyymmdd))
 
 const normalizedPhoto = computed(() => {
   const raw = String(props.photoSrc || '').trim()
@@ -230,6 +231,31 @@ const barcodeSrc = computed(() => {
   line-height: 1;
   white-space: nowrap;
   padding-bottom: 0.1cqw;
+}
+
+.id-expiry.is-expired {
+  border-radius: 0.15em;
+  padding: 0 0.25em 0.1cqw;
+  animation: id-expiry-blink 0.9s ease-in-out infinite;
+}
+
+@keyframes id-expiry-blink {
+  0%, 100% {
+    color: #713f12;
+    background-color: #fde047;
+  }
+  50% {
+    color: #a16207;
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .id-expiry.is-expired {
+    animation: none;
+    color: #713f12;
+    background-color: #fde047;
+  }
 }
 
 .id-barcode-text {

@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "server.js": {
-    "mtime": 1796932189.3038838,
-    "seen": 1796932888.8084257,
-    "ast_hash": "8576304fc18c2e52feaa4360914d6836",
+    "mtime": 1796945189.8795695,
+    "seen": 1796945261.9102638,
+    "ast_hash": "d191b1962f10dbf30dfd488ad27fcbcd",
     "semantic_hash": ""
   },
   "src/App.vue": {
@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "src/components/MemberForm.vue": {
-    "mtime": 1796942738.1050463,
-    "seen": 1796942744.713853,
-    "ast_hash": "641983cbebfb5d98e4ffd0873a73cc72",
+    "mtime": 1796946124.4366448,
+    "seen": 1796946137.5560167,
+    "ast_hash": "45be9199c8cc6bea33a9eb32e6be3870",
     "semantic_hash": ""
   },
   "src/components/MemberList.vue": {
@@ -408,9 +408,9 @@
     "semantic_hash": ""
   },
   "src/layout/AppLayout.vue": {
-    "mtime": 1769250734.2999966,
-    "seen": 1796246811.385337,
-    "ast_hash": "bf84fa32801e75812816d40828c8a771",
+    "mtime": 1796946327.2567914,
+    "seen": 1796946360.7871115,
+    "ast_hash": "6611626feec53452e250e4ad95b6cd82",
     "semantic_hash": ""
   },
   "src/layout/AppMenu.vue": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "src/layout/AppTopbar.vue": {
-    "mtime": 1796939522.815005,
-    "seen": 1796939598.4600997,
-    "ast_hash": "46e03853033600a00a072890ea76610c",
+    "mtime": 1796946757.6476545,
+    "seen": 1796946764.512585,
+    "ast_hash": "b0097b728c394689448275a325282090",
     "semantic_hash": ""
   },
   "src/layout/composables/layout.js": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "src/router/index.js": {
-    "mtime": 1796943740.0204716,
-    "seen": 1796943758.7378666,
-    "ast_hash": "4713d56d848dede669dd5b124a1b7473",
+    "mtime": 1796946326.345372,
+    "seen": 1796946360.7871115,
+    "ast_hash": "6ba4e0549d681cf8692aaeacbcd159f8",
     "semantic_hash": ""
   },
   "src/service/CountryService.js": {
@@ -594,8 +594,8 @@
     "semantic_hash": ""
   },
   "src/views/Dashboard.vue": {
-    "mtime": 1796941333.168771,
-    "seen": 1796941336.8132918,
+    "mtime": 1796944373.6074803,
+    "seen": 1796944380.601723,
     "ast_hash": "4aee007b652601b5b941f46b258c1869",
     "semantic_hash": ""
   },
@@ -744,9 +744,9 @@
     "semantic_hash": ""
   },
   "src/views/pages/payment_departments.vue": {
-    "mtime": 1783652333.4587426,
-    "seen": 1796246811.385337,
-    "ast_hash": "1f2c9030d60a31f0c1bd6a740ac35cb9",
+    "mtime": 1796943911.4834633,
+    "seen": 1796943918.3955903,
+    "ast_hash": "28541a50bfd282330058165ea664faae",
     "semantic_hash": ""
   },
   "src/views/pages/payment_history.vue": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "src/components/MemberIdCard.vue": {
-    "mtime": 1796245024.0442839,
-    "seen": 1796246811.385337,
-    "ast_hash": "25f163bdb3cc36829c7b4952492a4e17",
+    "mtime": 1796946121.5564117,
+    "seen": 1796946137.5560167,
+    "ast_hash": "281fd239e8429fe5be8582375ea5e19d",
     "semantic_hash": ""
   },
   "src/components/MemberRecordNav.vue": {
@@ -1350,9 +1350,9 @@
     "semantic_hash": ""
   },
   "src/utils/printMemberCard.js": {
-    "mtime": 1796245024.0482848,
-    "seen": 1796246811.385337,
-    "ast_hash": "e20d3786ecd88c488da306103fe935aa",
+    "mtime": 1796946118.905806,
+    "seen": 1796946137.5560167,
+    "ast_hash": "c6d551ab6594a352afb428f7ed439649",
     "semantic_hash": ""
   },
   "src/utils/uznelUbiCardPrint.js": {
@@ -1473,6 +1473,30 @@
     "mtime": 1796943750.7393203,
     "seen": 1796943758.7378666,
     "ast_hash": "c9cd577e31fa0d7bbfea15bbe4dfc38d",
+    "semantic_hash": ""
+  },
+  "routes/tashrif.routes.js": {
+    "mtime": 1796946330.7918782,
+    "seen": 1796946360.7871115,
+    "ast_hash": "aad5cfdebe053274869277d5dc81d6ad",
+    "semantic_hash": ""
+  },
+  "src/views/pages/tashrif.vue": {
+    "mtime": 1796946930.0048542,
+    "seen": 1796946934.9904392,
+    "ast_hash": "7e6d724329745eb60373f936eb324cd0",
+    "semantic_hash": ""
+  },
+  "public/nazorat-logo.png": {
+    "mtime": 1796946670.1715648,
+    "seen": 1796946696.622471,
+    "ast_hash": "811966717026554b5c68ae3e02a9e92c",
+    "semantic_hash": ""
+  },
+  "public/nazorat-logo.svg": {
+    "mtime": 1796946281.6618454,
+    "seen": 1796946764.512585,
+    "ast_hash": "767c455e80633e7fc6a342621b9e568d",
     "semantic_hash": ""
   },
   "package-lock.json": {

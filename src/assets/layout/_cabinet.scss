@@ -601,3 +601,26 @@ body {
     color: var(--cabinet-ink);
     background: var(--cabinet-surface);
 }
+
+.layout-wrapper:not(.layout-no-sidebar) .layout-topbar-logo {
+    position: absolute;
+    left: calc(var(--cabinet-sidebar) / 2);
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.layout-wrapper.layout-no-sidebar {
+    .layout-sidebar,
+    .layout-mask {
+        display: none !important;
+    }
+
+    .layout-main-container {
+        margin-left: 0 !important;
+        padding-left: 0 !important;
+    }
+
+    .layout-topbar-logo-container {
+        margin-left: 105px;
+    }
+}

@@ -10,7 +10,7 @@ const stats = ref({
 
 const loading = ref(true)
 const skeletonTones = ['red', 'amber', 'green', 'blue']
-const MIN_SKELETON_MS = 1500
+const MIN_SKELETON_MS = 500
 const now = ref(new Date())
 let clockTimer = null
 

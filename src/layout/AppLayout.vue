@@ -1,12 +1,19 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
 import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import AppFooter from './AppFooter.vue';
 import AppSidebar from './AppSidebar.vue';
 import AppTopbar from './AppTopbar.vue';
 import SessionTimer from '@/components/SessionTimer.vue';
 
+const route = useRoute();
+const isNazorat = computed(() => route.path === '/nazorat' || route.path.startsWith('/nazorat/'));
 const { layoutConfig, layoutState, isSidebarActive, resetMenu } = useLayout();
+
+watch(isNazorat, (active) => {
+    if (active) resetMenu();
+});
 
 const outsideClickListener = ref(null);
 
@@ -24,7 +31,8 @@ const containerClass = computed(() => {
         'layout-static': layoutConfig.menuMode === 'static',
         'layout-static-inactive': layoutState.staticMenuDesktopInactive && layoutConfig.menuMode === 'static',
         'layout-overlay-active': layoutState.overlayMenuActive,
-        'layout-mobile-active': layoutState.staticMenuMobileActive
+        'layout-mobile-active': layoutState.staticMenuMobileActive,
+        'layout-no-sidebar': isNazorat.value,
     };
 });
 
@@ -57,7 +65,7 @@ function isOutsideClicked(event) {
 <template>
     <div class="layout-wrapper" :class="containerClass">
         <app-topbar></app-topbar>
-        <app-sidebar></app-sidebar>
+        <app-sidebar v-if="!isNazorat"></app-sidebar>
         <div class="layout-main-container">
             <div class="layout-main">
                 <router-view></router-view>

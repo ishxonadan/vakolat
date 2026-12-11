@@ -247,7 +247,7 @@
               />
             </div>
 
-            <div class="form-field">
+            <div class="form-field" :class="{ 'card-date-expired': cardDateExpired }">
               <label class="field-label" for="libUseLdate">Amal qilish muddati</label>
               <Calendar
                 id="libUseLdate"
@@ -481,7 +481,7 @@ import {
   resolveMemberCategoryLabel,
   toClassCode,
 } from '@/utils/memberCategories'
-import { printMemberCard } from '@/utils/printMemberCard'
+import { isExpiryPast, printMemberCard } from '@/utils/printMemberCard'
 import { openUznelUbiCardPrint } from '@/utils/uznelUbiCardPrint'
 
 const props = defineProps({
@@ -704,6 +704,8 @@ const printButtonTitle = computed(() => {
   if (hasUnsavedChanges.value) return 'Avval oxirgi o‘zgarishlarni saqlang'
   return 'ID-karta ko‘rinishi'
 })
+
+const cardDateExpired = computed(() => isExpiryPast(toLocalYyyymmdd(libUseLdate.value)))
 
 const savedCard = computed(() => {
   const member = props.selectedMember || {}
@@ -1812,6 +1814,31 @@ const dataURLtoFile = (dataurl, filename) => {
   .photo-card {
     max-width: 16rem;
     margin: 0 auto;
+  }
+}
+
+.card-date-expired :deep(.p-inputtext),
+.card-date-expired :deep(.p-datepicker-input) {
+  animation: card-date-blink 0.9s ease-in-out infinite;
+}
+
+@keyframes card-date-blink {
+  0%, 100% {
+    background-color: #fde047;
+    color: #713f12;
+  }
+  50% {
+    background-color: transparent;
+    color: #a16207;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-date-expired :deep(.p-inputtext),
+  .card-date-expired :deep(.p-datepicker-input) {
+    animation: none;
+    background-color: #fde047;
+    color: #713f12;
   }
 }
 </style>

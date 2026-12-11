@@ -41,6 +41,14 @@ function formatExpiry(yyyymmdd) {
   return `${raw.slice(6, 8)}/${raw.slice(4, 6)}/${raw.slice(0, 4)}`
 }
 
+/** True when the card end date is before today. Today still counts as valid. */
+function isExpiryPast(yyyymmdd, today = new Date()) {
+  const raw = String(yyyymmdd || '').trim().slice(0, 8)
+  if (!/^\d{8}$/.test(raw)) return false
+  const todayKey = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`
+  return raw < todayKey
+}
+
 function normalizePhotoSrc(photoSrc) {
   const raw = String(photoSrc || '').trim()
   if (!raw) return ''
@@ -257,4 +265,4 @@ export function printMemberCard(member) {
   }, 500)
 }
 
-export { splitUserName, formatExpiry }
+export { splitUserName, formatExpiry, isExpiryPast }

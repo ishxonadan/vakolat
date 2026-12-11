@@ -80,6 +80,86 @@
         display: none;
     }
 
+    .layout-topbar-switcher {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--cabinet-bg-low, #e8eef5);
+        box-shadow: 0 1px 2px rgba(11, 28, 48, 0.06);
+    }
+
+    .layout-topbar-switch {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        box-sizing: border-box;
+        min-width: 8.25rem;
+        padding: 0.45rem 0.95rem;
+        border-radius: 14px;
+        background: transparent;
+        color: #3f4945;
+        font-size: 0.95rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-decoration: none;
+        line-height: 1.2;
+        transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+
+        &:hover:not(.is-on) {
+            color: #0b1c30;
+        }
+
+        &:focus-visible {
+            outline: 2px solid #005444;
+            outline-offset: 2px;
+        }
+
+        &.is-on {
+            background: #fff;
+            color: #005444;
+            box-shadow: 0 1px 2px rgba(11, 28, 48, 0.08), 0 1px 1px rgba(11, 28, 48, 0.04);
+        }
+
+        .app-dark & {
+            color: #e7eef6;
+
+            &:hover:not(.is-on) {
+                color: #fff;
+            }
+
+            &.is-on {
+                background: #fff;
+                color: #005444;
+            }
+        }
+    }
+
+    .layout-topbar-switch-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex-shrink: 0;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+
+        path,
+        circle {
+            fill: none;
+            stroke: currentColor;
+        }
+    }
+
     .layout-topbar-actions {
         margin-left: auto;
         display: flex;

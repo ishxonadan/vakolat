@@ -16,6 +16,16 @@ const router = createRouter({
           meta: { requiresAuth: true },
         },
         {
+          path: "nazorat",
+          name: "nazorat",
+          component: () => import("@/views/pages/tashrif.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: "tashrif",
+          redirect: "/nazorat",
+        },
+        {
           path: "diss",
           name: "diss",
           component: () => import("@/views/pages/diss.vue"),

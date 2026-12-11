@@ -1,13 +1,19 @@
 <script setup>
 import { useLayout } from '@/layout/composables/layout';
 import { ref, onMounted, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import authService from '@/service/auth.service';
 import apiService from '@/service/api.service';
 
 const { onMenuToggle, toggleDarkMode, isDarkTheme } = useLayout();
 const currentUser = ref(null);
 const router = useRouter();
+const route = useRoute();
+const isNazorat = computed(() => route.path === '/nazorat' || route.path.startsWith('/nazorat/'));
+const topbarLogo = computed(() => {
+  if (isNazorat.value) return isDarkTheme.value ? '/nazorat-logo-night.svg' : '/nazorat-logo.svg';
+  return isDarkTheme.value ? '/logo_dark-crop.svg' : '/logo-crop.svg';
+});
 const isImpersonating = ref(false);
 const originalUser = ref(null);
 
@@ -106,13 +112,31 @@ const returnToAdmin = () => {
 <template>
   <div class="layout-topbar">
     <div class="layout-topbar-logo-container">
-      <button class="layout-menu-button layout-topbar-action" @click="onMenuToggle">
+      <button v-if="!isNazorat" class="layout-menu-button layout-topbar-action" @click="onMenuToggle">
         <i class="pi pi-bars"></i>
       </button>
-      <router-link to="/" class="layout-topbar-logo" aria-label="Vakolat bosh sahifa">
-        <img :src="isDarkTheme ? '/logo_dark-crop.svg' : '/logo-crop.svg'" alt="Vakolat" />
+      <router-link :to="isNazorat ? '/nazorat' : '/'" class="layout-topbar-logo" :aria-label="isNazorat ? 'Nazorat' : 'Vakolat bosh sahifa'">
+        <img :src="topbarLogo" :alt="isNazorat ? 'Nazorat' : 'Vakolat'" />
       </router-link>
     </div>
+
+    <nav class="layout-topbar-switcher" aria-label="Bo'lim">
+      <router-link to="/" class="layout-topbar-switch" :class="{ 'is-on': !isNazorat }">
+        <svg class="layout-topbar-switch-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 7v14" />
+          <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+        </svg>
+        Vakolat
+      </router-link>
+      <router-link to="/nazorat" class="layout-topbar-switch" :class="{ 'is-on': isNazorat }">
+        <svg class="layout-topbar-switch-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <path d="M9 2.5h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z" />
+          <path d="m9 14 2 2 4-4" />
+        </svg>
+        Nazorat
+      </router-link>
+    </nav>
 
     <div class="layout-topbar-actions">
       <button type="button" class="layout-topbar-action" @click="toggleDarkMode" title="Mavzu">
