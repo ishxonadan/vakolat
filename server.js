@@ -18,7 +18,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin", "X-Branch-Id"],
 }
 
 app.use(cors(corsOptions))
@@ -28,7 +28,7 @@ app.use(express.json({ limit: "5mb" }))
 const { v4: uuidv4 } = require("uuid")
 const bcrypt = require("bcrypt")
 const jwt = require("jsonwebtoken")
-const { verifyToken, checkUserLevel, checkPermissions } = require("./src/middleware/auth.middleware")
+const { verifyToken, checkUserLevel, checkPermissions, requireBranch } = require("./src/middleware/auth.middleware")
 const { createDbConnections } = require("./src/bootstrap/db-connections")
 const { registerModels, attachCoreModelsToAppLocals } = require("./src/models")
 const { seedPermissionsAndGroups } = require("./src/bootstrap/seed-permissions")
@@ -39,6 +39,7 @@ const {
 } = require("./src/bootstrap/seed-staff")
 const { ensureMemberCategoriesSeed } = require("./src/bootstrap/seed-member-categories")
 const { ensureMemberCompaniesSeed } = require("./src/bootstrap/seed-member-companies")
+const { ensureDefaultBranch } = require("./src/bootstrap/ensure-default-branch")
 const { attachApiAudit } = require("./src/services/audit.service")
 
 const JWT_SECRET = process.env.JWT_SECRET
@@ -62,6 +63,15 @@ const {
   MemberCategory,
   MemberCompany,
   User,
+  Branch,
+  PaymentAccount,
+  PaymentTransaction,
+  PaymentService,
+  PaymentDepartment,
+  UserDepartment,
+  PaymentServiceProvision,
+  SystemSettings,
+  AuditLog,
   WebsiteRating,
   AutoRating,
   UserRating,
@@ -843,9 +853,9 @@ const createTicketsRoutes = () => {
     return `IQ${ticketNumber.toString().padStart(10, "0")}`
   }
 
-  async function getNextGlobalTicketNumber() {
+  async function getNextGlobalTicketNumber(branchId) {
     try {
-      const lastUser = await LibraryUsers.findOne().sort({ globalTicketNumber: -1 })
+      const lastUser = await LibraryUsers.findOne({ branchId }).sort({ globalTicketNumber: -1 })
       return lastUser ? lastUser.globalTicketNumber + 1 : 1
     } catch (error) {
       console.error("Error getting next global ticket number:", error)
@@ -863,12 +873,13 @@ const createTicketsRoutes = () => {
     return normalizeToCalendarDay(new Date())
   }
 
-  async function hasTicketForToday(passport) {
+  async function hasTicketForToday(passport, branchId) {
     try {
       const todayNormalized = getTodayNormalized()
       console.log(`🔍 Checking if ${passport} has ticket for calendar day: ${todayNormalized.toISOString()}`)
 
       const todaysTicket = await Tickets.findOne({
+        branchId,
         passport: passport,
         date: todayNormalized,
       }).sort({ createdAt: -1 })
@@ -886,12 +897,13 @@ const createTicketsRoutes = () => {
     }
   }
 
-  async function getNextDailyOrderNumber() {
+  async function getNextDailyOrderNumber(branchId) {
     try {
       const todayNormalized = getTodayNormalized()
       console.log(`📊 Getting daily order number for calendar day: ${todayNormalized.toISOString()}`)
 
       const todayTickets = await Tickets.find({
+        branchId,
         date: todayNormalized,
       })
 
@@ -930,12 +942,12 @@ const createTicketsRoutes = () => {
     return { $gte: start, $lt: end }
   }
 
-  router.get("/", checkPermissions(["view_tickets"]), async (req, res) => {
+  router.get("/", checkPermissions(["view_tickets"]), requireBranch, async (req, res) => {
     try {
       const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1)
       const limit = Math.min(300, Math.max(1, Number.parseInt(req.query.limit, 10) || 30))
       const skip = (page - 1) * limit
-      const filter = {}
+      const filter = { branchId: req.branchId }
       const day = parseDayRange(req.query.date)
       if (day) filter.date = day
 
@@ -967,9 +979,9 @@ const createTicketsRoutes = () => {
     }
   })
 
-  router.get("/:id", checkPermissions(["view_tickets"]), async (req, res) => {
+  router.get("/:id", checkPermissions(["view_tickets"]), requireBranch, async (req, res) => {
     try {
-      const ticket = await Tickets.findOne({ ticketId: req.params.id }).sort({ createdAt: -1 })
+      const ticket = await Tickets.findOne({ branchId: req.branchId, ticketId: req.params.id }).sort({ createdAt: -1 })
       if (!ticket) {
         return res.status(404).json({ error: "Chipta topilmadi" })
       }
@@ -980,9 +992,9 @@ const createTicketsRoutes = () => {
     }
   })
 
-  router.get("/user/:passport", checkPermissions(["view_tickets"]), async (req, res) => {
+  router.get("/user/:passport", checkPermissions(["view_tickets"]), requireBranch, async (req, res) => {
     try {
-      const user = await LibraryUsers.findOne({ passport: req.params.passport })
+      const user = await LibraryUsers.findOne({ branchId: req.branchId, passport: req.params.passport })
       if (!user) {
         return res.status(404).json({ error: "Foydalanuvchi topilmadi" })
       }
@@ -993,7 +1005,7 @@ const createTicketsRoutes = () => {
     }
   })
 
-  router.post("/", checkPermissions(["create_tickets"]), async (req, res) => {
+  router.post("/", checkPermissions(["create_tickets"]), requireBranch, async (req, res) => {
     try {
       const { fullname, passport } = req.body
 
@@ -1012,7 +1024,7 @@ const createTicketsRoutes = () => {
       console.log(`\n🎫 TICKET REQUEST for passport: ${cleanPassport}`)
       console.log(`📅 Current time: ${new Date().toISOString()}`)
 
-      const todaysTicket = await hasTicketForToday(cleanPassport)
+      const todaysTicket = await hasTicketForToday(cleanPassport, req.branchId)
       if (todaysTicket) {
         console.log(`🚫 USER ALREADY HAS TICKET FOR TODAY (calendar day)`)
         return res.status(200).json({
@@ -1023,7 +1035,7 @@ const createTicketsRoutes = () => {
         })
       }
 
-      let libraryUser = await LibraryUsers.findOne({ passport: cleanPassport })
+      let libraryUser = await LibraryUsers.findOne({ branchId: req.branchId, passport: cleanPassport })
       let isUpdate = false
       let nameChanged = false
 
@@ -1040,10 +1052,11 @@ const createTicketsRoutes = () => {
         }
       } else {
         console.log(`🆕 NEW USER - CREATING`)
-        const globalTicketNumber = await getNextGlobalTicketNumber()
+        const globalTicketNumber = await getNextGlobalTicketNumber(req.branchId)
         const ticketId = generateTicketId(globalTicketNumber)
 
         libraryUser = new LibraryUsers({
+          branchId: req.branchId,
           passport: cleanPassport,
           fullname: cleanFullname,
           ticketId: ticketId,
@@ -1055,7 +1068,7 @@ const createTicketsRoutes = () => {
         console.log(`✅ NEW USER CREATED: ${libraryUser.ticketId}`)
       }
 
-      const dailyOrderNumber = await getNextDailyOrderNumber()
+      const dailyOrderNumber = await getNextDailyOrderNumber(req.branchId)
       const ticketDate = getTodayNormalized()
 
       console.log(`📅 TICKET DATE (normalized): ${ticketDate.toISOString()}`)
@@ -1070,6 +1083,7 @@ const createTicketsRoutes = () => {
       await libraryUser.save()
 
       const newTicketEntry = new Tickets({
+        branchId: req.branchId,
         ticketId: libraryUser.ticketId,
         passport: cleanPassport,
         fullname: cleanFullname,
@@ -1103,9 +1117,9 @@ const createTicketsRoutes = () => {
     }
   })
 
-  router.get("/:id/qr", checkPermissions(["view_tickets"]), async (req, res) => {
+  router.get("/:id/qr", checkPermissions(["view_tickets"]), requireBranch, async (req, res) => {
     try {
-      const ticket = await Tickets.findOne({ ticketId: req.params.id }).sort({ createdAt: -1 })
+      const ticket = await Tickets.findOne({ branchId: req.branchId, ticketId: req.params.id }).sort({ createdAt: -1 })
       if (!ticket) {
         return res.status(404).json({ error: "Chipta topilmadi" })
       }
@@ -1127,9 +1141,9 @@ const createTicketsRoutes = () => {
     }
   })
 
-  router.get("/count/:passport", checkPermissions(["view_tickets"]), async (req, res) => {
+  router.get("/count/:passport", checkPermissions(["view_tickets"]), requireBranch, async (req, res) => {
     try {
-      const user = await LibraryUsers.findOne({ passport: req.params.passport })
+      const user = await LibraryUsers.findOne({ branchId: req.branchId, passport: req.params.passport })
       const count = user ? user.ticketHistory.length : 0
       res.json({ count })
     } catch (error) {
@@ -1138,9 +1152,9 @@ const createTicketsRoutes = () => {
     }
   })
 
-  router.delete("/:id", checkPermissions(["create_tickets"]), async (req, res) => {
+  router.delete("/:id", checkPermissions(["create_tickets"]), requireBranch, async (req, res) => {
     try {
-      const ticket = await Tickets.findOneAndDelete({ ticketId: req.params.id })
+      const ticket = await Tickets.findOneAndDelete({ branchId: req.branchId, ticketId: req.params.id })
       if (!ticket) {
         return res.status(404).json({ error: "Chipta topilmadi" })
       }
@@ -1155,6 +1169,7 @@ const createTicketsRoutes = () => {
 }
 
 const authRoutes = require("./routes/auth.routes")(vakolat, JWT_SECRET)
+const branchesRoutes = require("./routes/branches.routes")(vakolat)
 const expertRoutes = require("./routes/experts.routes")(vakolat, JWT_SECRET)
 const staffDepartmentRoutes = require("./routes/staff-departments.routes")(vakolat)
 const staffPositionRoutes = require("./routes/staff-positions.routes")(vakolat)
@@ -1179,6 +1194,7 @@ const dissStatisticsRoutes = require("./routes/diss-statistics.routes")(yoqlama,
 const searchStatsRoutes = require("./routes/search-stats.routes")()
 
 app.use("/", authRoutes)
+app.use("/api/branches", branchesRoutes)
 app.use("/api/experts", expertRoutes)
 app.use("/api/staff-departments", staffDepartmentRoutes)
 app.use("/api/staff-positions", staffPositionRoutes)
@@ -1471,13 +1487,31 @@ const PORT = Number(process.env.PORT) || 7070
 app.listen(PORT, "0.0.0.0", async () => {
   console.log(`Server is running on \x1b[34mhttp://localhost:${PORT}\x1b[0m`)
   try {
+    await ensureDefaultBranch({
+      Branch,
+      User,
+      nazorat,
+      vakolat,
+      StaffDepartment,
+      StaffPosition,
+      MemberCategory,
+      MemberCompany,
+      PaymentAccount,
+      PaymentTransaction,
+      PaymentService,
+      PaymentDepartment,
+      UserDepartment,
+      PaymentServiceProvision,
+      SystemSettings,
+      AuditLog,
+    })
     await ensureDefaultStaffDepartment({ StaffDepartment })
     await ensureStaffPositionsSeed({ StaffPosition })
     await migrateStaffPositionSortOrderToOneBased({ StaffPosition })
     await ensureMemberCategoriesSeed({ MemberCategory })
     await ensureMemberCompaniesSeed({ MemberCompany })
   } catch (e) {
-    console.error("DB seed (staff department / positions):", e)
+    console.error("DB seed (branch / staff / categories):", e)
   }
 })
 

@@ -1,6 +1,6 @@
 const express = require("express")
 const mongoose = require("mongoose")
-const { verifyToken, checkUserLevel } = require("../src/middleware/auth.middleware")
+const { verifyToken, checkUserLevel, requireBranch } = require("../src/middleware/auth.middleware")
 const { DEFAULT_UNASSIGNED_STAFF_DEPARTMENT_NAME } = require("./staff-departments.constants")
 
 module.exports = (vakolat) => {
@@ -9,10 +9,10 @@ module.exports = (vakolat) => {
   const User = vakolat.model("User")
 
   /** Ro‘yxat: faol bo‘limlar (dropdown); admin ?includeInactive=true */
-  router.get("/", verifyToken, async (req, res) => {
+  router.get("/", verifyToken, requireBranch, async (req, res) => {
     try {
       const includeInactive = String(req.query.includeInactive || "") === "true"
-      const q = includeInactive ? {} : { isActive: true }
+      const q = includeInactive ? { branchId: req.branchId } : { branchId: req.branchId, isActive: true }
       const rows = await StaffDepartment.find(q).sort({ name: 1 }).lean()
       res.json(rows)
     } catch (e) {
@@ -21,13 +21,13 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.post("/", checkUserLevel("admin"), async (req, res) => {
+  router.post("/", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const name = String(req.body.name || "").trim()
       if (!name) {
         return res.status(400).json({ error: "Bo‘lim nomi majburiy" })
       }
-      const doc = await StaffDepartment.create({ name, isActive: true })
+      const doc = await StaffDepartment.create({ branchId: req.branchId, name, isActive: true })
       res.status(201).json(doc)
     } catch (e) {
       if (e?.code === 11000) {
@@ -38,13 +38,13 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.put("/:id", checkUserLevel("admin"), async (req, res) => {
+  router.put("/:id", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const id = req.params.id
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(400).json({ error: "Noto‘g‘ri id" })
       }
-      const doc = await StaffDepartment.findById(id)
+      const doc = await StaffDepartment.findOne({ _id: id, branchId: req.branchId })
       if (!doc) {
         return res.status(404).json({ error: "Topilmadi" })
       }
@@ -74,13 +74,13 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.delete("/:id", checkUserLevel("admin"), async (req, res) => {
+  router.delete("/:id", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const id = req.params.id
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(400).json({ error: "Noto‘g‘ri id" })
       }
-      const dept = await StaffDepartment.findById(id).select("name").lean()
+      const dept = await StaffDepartment.findOne({ _id: id, branchId: req.branchId }).select("name").lean()
       if (!dept) {
         return res.status(404).json({ error: "Topilmadi" })
       }
@@ -100,10 +100,12 @@ module.exports = (vakolat) => {
       }
       if (n > 0 && confirmReassign) {
         let fallback = await StaffDepartment.findOne({
+          branchId: req.branchId,
           name: DEFAULT_UNASSIGNED_STAFF_DEPARTMENT_NAME,
         }).select("_id")
         if (!fallback) {
           fallback = await StaffDepartment.create({
+            branchId: req.branchId,
             name: DEFAULT_UNASSIGNED_STAFF_DEPARTMENT_NAME,
             isActive: true,
           })
@@ -116,7 +118,7 @@ module.exports = (vakolat) => {
           { $set: { staffDepartment: fallback._id } },
         )
       }
-      await StaffDepartment.deleteOne({ _id: id })
+      await StaffDepartment.deleteOne({ _id: id, branchId: req.branchId })
       res.json({ ok: true, reassignedExperts: n > 0 && confirmReassign ? n : 0 })
     } catch (e) {
       console.error("staff-departments delete:", e)

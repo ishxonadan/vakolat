@@ -16,6 +16,18 @@ const topbarLogo = computed(() => {
 });
 const isImpersonating = ref(false);
 const originalUser = ref(null);
+const availableBranches = ref([]);
+const activeBranch = ref(null);
+const switchingBranch = ref(false);
+const showBranchMenu = ref(false);
+
+const activeBranchLabel = computed(() => {
+  const b = activeBranch.value;
+  if (!b) return 'Filial';
+  return b.name || b.code || 'Filial';
+});
+
+const canSwitchBranch = computed(() => (availableBranches.value?.length || 0) > 1);
 
 const checkImpersonation = () => {
   const impersonating = localStorage.getItem('isImpersonating') === 'true';
@@ -63,6 +75,48 @@ const userInitials = computed(() => {
   return String(nick).toUpperCase();
 });
 
+async function loadBranches() {
+  availableBranches.value = authService.getAvailableBranches() || [];
+  activeBranch.value = authService.getActiveBranch();
+  try {
+    const data = await apiService.get('/auth/branches');
+    if (Array.isArray(data.branches)) {
+      availableBranches.value = data.branches;
+      authService.setAvailableBranches(data.branches);
+    }
+    if (data.activeBranchId) {
+      const found = availableBranches.value.find((b) => b.id === data.activeBranchId);
+      if (found) {
+        activeBranch.value = found;
+        authService.setActiveBranch(found);
+      }
+    }
+  } catch {
+    // keep localStorage values
+  }
+}
+
+async function switchToBranch(branch) {
+  if (!branch?.id || switchingBranch.value) return;
+  if (activeBranch.value?.id === branch.id) {
+    showBranchMenu.value = false;
+    return;
+  }
+  switchingBranch.value = true;
+  try {
+    const result = await authService.switchBranch(branch.id);
+    if (!result.success) {
+      console.error(result.error);
+      return;
+    }
+    activeBranch.value = result.activeBranch || branch;
+    showBranchMenu.value = false;
+    window.location.reload();
+  } finally {
+    switchingBranch.value = false;
+  }
+}
+
 onMounted(async () => {
   try {
     if (!authService.getToken()) {
@@ -82,6 +136,7 @@ onMounted(async () => {
       : null;
   }
   checkImpersonation();
+  await loadBranches();
 });
 
 const logout = () => {
@@ -139,6 +194,33 @@ const returnToAdmin = () => {
     </nav>
 
     <div class="layout-topbar-actions">
+      <div v-if="!isNazorat && activeBranch" class="branch-switcher relative">
+        <button
+          type="button"
+          class="branch-switcher-btn"
+          :disabled="switchingBranch"
+          :title="activeBranchLabel"
+          @click="canSwitchBranch ? (showBranchMenu = !showBranchMenu) : null"
+        >
+          <i class="pi pi-building" aria-hidden="true"></i>
+          <span class="branch-switcher-label">{{ activeBranchLabel }}</span>
+          <i v-if="canSwitchBranch" class="pi pi-chevron-down text-xs" aria-hidden="true"></i>
+        </button>
+        <div v-if="showBranchMenu && canSwitchBranch" class="branch-switcher-menu">
+          <button
+            v-for="branch in availableBranches"
+            :key="branch.id"
+            type="button"
+            class="branch-switcher-item"
+            :class="{ 'is-active': branch.id === activeBranch?.id }"
+            @click="switchToBranch(branch)"
+          >
+            <strong>{{ branch.name }}</strong>
+            <small>{{ [branch.city, branch.code].filter(Boolean).join(' · ') }}</small>
+          </button>
+        </div>
+      </div>
+
       <button type="button" class="layout-topbar-action" @click="toggleDarkMode" title="Mavzu">
         <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]"></i>
       </button>
@@ -209,6 +291,63 @@ const returnToAdmin = () => {
 </template>
 
 <style scoped>
+.branch-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 220px;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--cabinet-ink, #0b1c30) 12%, transparent);
+  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 80%, transparent);
+  color: var(--cabinet-ink, #0b1c30);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.branch-switcher-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-switcher-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 0.35rem;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #d7e0e8;
+  box-shadow: 0 8px 24px rgba(11, 28, 48, 0.12);
+}
+
+.branch-switcher-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.branch-switcher-item:hover,
+.branch-switcher-item.is-active {
+  background: color-mix(in srgb, var(--cabinet-mint, #c9eade) 55%, transparent);
+}
+
+.branch-switcher-item small {
+  color: #5a6b78;
+}
+
 .topbar-user-cluster {
   padding: 4px 4px 4px 12px;
   margin-left: 4px;

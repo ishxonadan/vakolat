@@ -27,6 +27,8 @@ const selectedStaffDepartment = ref(null);
 const isActive = ref(true);
 const loading = ref(true);
 const legacyPositionHint = ref('');
+const branchCatalog = ref([]);
+const selectedBranchIds = ref([]);
 const id = route.params.id;
 
 // Fetch expert data and permission groups on mount
@@ -35,14 +37,18 @@ onMounted(async () => {
     loading.value = true;
     
     // Load permission groups + tashkiliy bo'limlar
-    const [groupsData, deptData, posData] = await Promise.all([
+    const [groupsData, deptData, posData, branchesData] = await Promise.all([
       apiService.get('/admin/permission-groups'),
       apiService.get('/staff-departments'),
       apiService.get('/staff-positions'),
+      apiService.get('/branches'),
     ]);
     permissionGroupCatalog.value = Array.isArray(groupsData) ? [...groupsData] : [];
     staffDepartments.value = Array.isArray(deptData) ? deptData : [];
     staffPositions.value = Array.isArray(posData) ? posData : [];
+    branchCatalog.value = Array.isArray(branchesData)
+      ? branchesData.filter((b) => b.isActive !== false)
+      : [];
 
     // Load expert data
     console.log('Fetching expert with ID:', id);
@@ -77,6 +83,9 @@ onMounted(async () => {
     selectedStaffPosition.value = data.staffPosition?._id || data.staffPosition || null;
     legacyPositionHint.value =
       !selectedStaffPosition.value && data.position ? String(data.position) : '';
+    selectedBranchIds.value = (Array.isArray(data.branchIds) ? data.branchIds : [])
+      .map((b) => b?._id || b)
+      .filter(Boolean);
     isActive.value = data.isActive !== false; // Default to true if not set
     
   } catch (error) {
@@ -114,6 +123,7 @@ async function saveData() {
     permissionGroups: selectedPermissionGroupIds.value || [],
     staffDepartment: selectedStaffDepartment.value || null,
     staffPosition: selectedStaffPosition.value || null,
+    branchIds: selectedBranchIds.value || [],
     isActive: isActive.value
   };
   
@@ -254,6 +264,24 @@ function cancelEdit() {
             :max-selected-labels="3"
           />
           <p class="text-xs text-gray-500 mt-1">Bir nechta guruh — huquqlar birlashadi.</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col md:flex-row gap-4 mb-4">
+        <div class="w-full">
+          <label for="branchIds" class="block text-sm font-medium text-gray-700 mb-1">Filiallar</label>
+          <MultiSelect
+            id="branchIds"
+            v-model="selectedBranchIds"
+            :options="branchCatalog"
+            option-label="name"
+            option-value="_id"
+            placeholder="Bir yoki bir nechta filial"
+            filter
+            display="chip"
+            class="w-full"
+            :max-selected-labels="3"
+          />
         </div>
       </div>
 

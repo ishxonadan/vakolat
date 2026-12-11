@@ -11,10 +11,19 @@ const handleUnauthorized = () => {
   window.location.href = '/auth/login'
 }
 
+const authHeaders = (extra = {}) => {
+  const token = localStorage.getItem("token")
+  const branchId = localStorage.getItem("activeBranchId")
+  return {
+    "Content-Type": "application/json",
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...(branchId && { "X-Branch-Id": branchId }),
+    ...extra,
+  }
+}
+
 const ApiService = {
   async get(endpoint, options = {}) {
-    const token = localStorage.getItem("token")
-    
     // Build query string if params are provided
     let url = `${API_BASE_URL}/api${endpoint}`
     if (options.params) {
@@ -32,10 +41,7 @@ const ApiService = {
     
     const response = await fetch(url, {
       method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      headers: authHeaders(),
     })
 
     if (response.status === 401) {
@@ -55,13 +61,9 @@ const ApiService = {
   },
 
   async post(endpoint, data) {
-    const token = localStorage.getItem("token")
     const response = await fetch(`${API_BASE_URL}/api${endpoint}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      headers: authHeaders(),
       body: JSON.stringify(data),
     })
 
@@ -82,13 +84,9 @@ const ApiService = {
   },
 
   async put(endpoint, data) {
-    const token = localStorage.getItem("token")
     const response = await fetch(`${API_BASE_URL}/api${endpoint}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      headers: authHeaders(),
       body: JSON.stringify(data),
     })
 
@@ -109,13 +107,9 @@ const ApiService = {
   },
 
   async delete(endpoint, data) {
-    const token = localStorage.getItem("token")
     const response = await fetch(`${API_BASE_URL}/api${endpoint}`, {
       method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      headers: authHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
@@ -136,13 +130,9 @@ const ApiService = {
   },
 
   async patch(endpoint, data) {
-    const token = localStorage.getItem("token")
     const response = await fetch(`${API_BASE_URL}/api${endpoint}`, {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      headers: authHeaders(),
       body: data ? JSON.stringify(data) : undefined,
     })
 
@@ -163,8 +153,6 @@ const ApiService = {
   },
 
   async download(endpoint, options = {}) {
-    const token = localStorage.getItem("token")
-
     let url = `${API_BASE_URL}/api${endpoint}`
     if (options.params) {
       const queryParams = new URLSearchParams()
@@ -179,11 +167,11 @@ const ApiService = {
       }
     }
 
+    const downloadHeaders = authHeaders()
+    delete downloadHeaders["Content-Type"]
     const response = await fetch(url, {
       method: "GET",
-      headers: {
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      headers: downloadHeaders,
     })
 
     if (response.status === 401) {

@@ -854,7 +854,11 @@ const startColonBlink = () => {
 // Fetch statistics from API
 const fetchStats = async () => {
   try {
-    const response = await fetch('/api/tv/stats');
+    const branchId = localStorage.getItem('activeBranchId');
+    const url = branchId
+      ? `/api/tv/stats?branchId=${encodeURIComponent(branchId)}`
+      : '/api/tv/stats';
+    const response = await fetch(url);
     if (response.ok) {
       const data = await response.json();
       stats.value = {

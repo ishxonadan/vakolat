@@ -1,5 +1,5 @@
 const express = require("express")
-const { verifyToken, checkPermissions } = require("../src/middleware/auth.middleware")
+const { verifyToken, checkPermissions, requireBranch } = require("../src/middleware/auth.middleware")
 const { positionName } = require("../src/data/member-categories.defaults")
 
 module.exports = (nazoratConnection) => {
@@ -37,8 +37,11 @@ module.exports = (nazoratConnection) => {
       const cache = db.collection("cache")
       Promise.all([
         ensureIndex(tashrif, { date: -1, keldi: -1 }, "tashrif_date_keldi"),
+        ensureIndex(tashrif, { branchId: 1, date: -1, keldi: -1 }, "tashrif_branch_date_keldi"),
+        ensureIndex(tashrif, { branchId: 1, id: 1, date: -1, keldi: -1 }, "tashrif_branch_id_date_keldi"),
         ensureIndex(tashrif, { id: 1, date: -1, keldi: -1 }, "tashrif_id_date_keldi"),
         ensureIndex(cache, { USER_NO: 1 }, "cache_user_no"),
+        ensureIndex(cache, { branchId: 1, USER_NO: 1 }, "cache_branch_user_no"),
       ]).then(() => console.log("✅ Visit indexes ready"))
     } catch (error) {
       console.error("❌ Visit index setup skipped:", error.message)
@@ -96,11 +99,13 @@ module.exports = (nazoratConnection) => {
     }
   }
 
-  const loadUsersByIds = async (cacheCollection, ids, projection) => {
+  const loadUsersByIds = async (cacheCollection, ids, projection, branchId) => {
     const uniqueIds = [...new Set(ids.filter(Boolean))]
     if (!uniqueIds.length) return new Map()
 
-    const users = await cacheCollection.find({ USER_NO: { $in: uniqueIds } }, { projection }).toArray()
+    const users = await cacheCollection
+      .find({ branchId, USER_NO: { $in: uniqueIds } }, { projection })
+      .toArray()
     return new Map(users.map((user) => [user.USER_NO, user]))
   }
 
@@ -178,13 +183,13 @@ module.exports = (nazoratConnection) => {
     seconds: row.seconds,
   }))
 
-  router.get("/member/:userNo", verifyToken, checkPermissions(["view_statistics"]), async (req, res) => {
+  router.get("/member/:userNo", checkPermissions(["view_statistics"]), requireBranch, async (req, res) => {
     try {
       const db = getDb()
       const userNo = String(req.params.userNo || "").trim()
       if (!userNo) return res.status(400).json({ error: "ID kerak" })
       const user = await db.collection("cache").findOne(
-        { USER_NO: userNo },
+        { branchId: req.branchId, USER_NO: userNo },
         { projection: { PASSWORD: 0, UZNEL_ORG_ROW: 0 } },
       )
       if (!user) return res.status(404).json({ error: "Foydalanuvchi topilmadi" })
@@ -197,7 +202,7 @@ module.exports = (nazoratConnection) => {
   })
 
   // GET photos for the current page only. Kept off the list payload so the table can render first.
-  router.get("/photos", verifyToken, async (req, res) => {
+  router.get("/photos", verifyToken, requireBranch, async (req, res) => {
     try {
       const ids = String(req.query.ids || "")
         .split(",")
@@ -212,7 +217,7 @@ module.exports = (nazoratConnection) => {
       const db = getDb()
       const users = await db
         .collection("cache")
-        .find({ USER_NO: { $in: ids } }, { projection: { USER_NO: 1, PHOTO: 1 } })
+        .find({ branchId: req.branchId, USER_NO: { $in: ids } }, { projection: { USER_NO: 1, PHOTO: 1 } })
         .toArray()
 
       const photos = {}
@@ -228,12 +233,12 @@ module.exports = (nazoratConnection) => {
   })
 
   // GET all visits with pagination and filtering - LATEST FIRST
-  router.get("/", verifyToken, async (req, res) => {
+  router.get("/", verifyToken, requireBranch, async (req, res) => {
     try {
       const page = Number.parseInt(req.query.page, 10) || 1
       const limit = Math.min(Number.parseInt(req.query.limit, 10) || 20, 300)
       const skip = (page - 1) * limit
-      const query = {}
+      const query = { branchId: req.branchId }
 
       const db = getDb()
       const collection = db.collection("tashrif")
@@ -252,6 +257,7 @@ module.exports = (nazoratConnection) => {
         const matchingUsers = await cacheCollection
           .find(
             {
+              branchId: req.branchId,
               $or: [{ USER_NO: searchRegex }, { USER_NAME: searchRegex }],
             },
             { projection: { USER_NO: 1 } },
@@ -269,7 +275,7 @@ module.exports = (nazoratConnection) => {
           ? ["M", "m", "ERKAK", "Erkak", "MALE", "Male", "0001"]
           : ["F", "f", "AYOL", "Ayol", "FEMALE", "Female", "0002"]
         const sexUsers = await cacheCollection
-          .find({ SEX: { $in: sexValues } }, { projection: { USER_NO: 1 } })
+          .find({ branchId: req.branchId, SEX: { $in: sexValues } }, { projection: { USER_NO: 1 } })
           .limit(8000)
           .toArray()
         query.id = { $in: sexUsers.map((user) => user.USER_NO) }
@@ -285,8 +291,7 @@ module.exports = (nazoratConnection) => {
         query.ketdi = { $nin: [null, ""] }
       }
 
-      const hasFilter = Object.keys(query).length > 0
-      const totalPromise = hasFilter ? collection.countDocuments(query) : collection.estimatedDocumentCount()
+      const totalPromise = collection.countDocuments(query)
 
       const [total, visits] = await Promise.all([
         totalPromise,
@@ -297,6 +302,7 @@ module.exports = (nazoratConnection) => {
         cacheCollection,
         visits.map((visit) => visit.id),
         CACHE_LIST_FIELDS,
+        req.branchId,
       )
 
       const enrichedVisits = visits.map((visit) => {
@@ -330,7 +336,7 @@ module.exports = (nazoratConnection) => {
   })
 
   // GET user visit history by user ID
-  router.get("/user/:userId", verifyToken, async (req, res) => {
+  router.get("/user/:userId", verifyToken, requireBranch, async (req, res) => {
     try {
       const userId = req.params.userId
       const db = getDb()
@@ -338,8 +344,8 @@ module.exports = (nazoratConnection) => {
       const cacheCollection = db.collection("cache")
 
       const [visits, userCache] = await Promise.all([
-        collection.find({ id: userId }).sort({ date: -1, keldi: -1 }).limit(50).toArray(),
-        cacheCollection.findOne({ USER_NO: userId }, { projection: CACHE_LIST_FIELDS }),
+        collection.find({ branchId: req.branchId, id: userId }).sort({ date: -1, keldi: -1 }).limit(50).toArray(),
+        cacheCollection.findOne({ branchId: req.branchId, USER_NO: userId }, { projection: CACHE_LIST_FIELDS }),
       ])
 
       const enrichedVisits = visits.map((visit) => ({
@@ -363,7 +369,7 @@ module.exports = (nazoratConnection) => {
     }
   })
 
-  router.get("/time-leaders", verifyToken, checkPermissions(["view_statistics"]), async (req, res) => {
+  router.get("/time-leaders", checkPermissions(["view_statistics"]), requireBranch, async (req, res) => {
     try {
       const db = getDb()
       const period = String(req.query.period || "7d")
@@ -374,6 +380,7 @@ module.exports = (nazoratConnection) => {
       const rows = await db.collection("tashrif").aggregate([
         {
           $match: {
+            branchId: req.branchId,
             date: { $gte: from, $lte: to },
             keldi: { $nin: [null, ""] },
             ketdi: { $nin: [null, ""] },
@@ -395,6 +402,7 @@ module.exports = (nazoratConnection) => {
           },
         },
         { $unwind: { path: "$user", preserveNullAndEmptyArrays: false } },
+        { $match: { "user.branchId": req.branchId } },
         {
           $project: {
             _id: 0,
@@ -452,11 +460,15 @@ module.exports = (nazoratConnection) => {
   })
 
   // GET today's statistics
-  router.get("/stats/today", verifyToken, async (req, res) => {
+  router.get("/stats/today", verifyToken, requireBranch, async (req, res) => {
     try {
       const db = getDb()
       const today = isoDate(new Date())
-      const stats = await summarizeVisits(db.collection("tashrif"), { date: today }, { includeCurrent: true })
+      const stats = await summarizeVisits(
+        db.collection("tashrif"),
+        { branchId: req.branchId, date: today },
+        { includeCurrent: true },
+      )
 
       res.json({
         total: stats.total,
@@ -470,7 +482,7 @@ module.exports = (nazoratConnection) => {
   })
 
   // GET this month's statistics
-  router.get("/stats/month", verifyToken, async (req, res) => {
+  router.get("/stats/month", verifyToken, requireBranch, async (req, res) => {
     try {
       const db = getDb()
       const now = new Date()
@@ -480,6 +492,7 @@ module.exports = (nazoratConnection) => {
       const endDate = isoDate(new Date(year, now.getMonth() + 1, 0))
 
       const stats = await summarizeVisits(db.collection("tashrif"), {
+        branchId: req.branchId,
         date: { $gte: startDate, $lte: endDate },
       })
       const daysInMonth = now.getDate()
@@ -496,7 +509,7 @@ module.exports = (nazoratConnection) => {
   })
 
   // GET period statistics
-  router.get("/stats/period", verifyToken, async (req, res) => {
+  router.get("/stats/period", verifyToken, requireBranch, async (req, res) => {
     try {
       const db = getDb()
       const { startDate, endDate } = req.query
@@ -506,6 +519,7 @@ module.exports = (nazoratConnection) => {
       }
 
       const stats = await summarizeVisits(db.collection("tashrif"), {
+        branchId: req.branchId,
         date: { $gte: startDate, $lte: endDate },
       })
 
@@ -526,7 +540,7 @@ module.exports = (nazoratConnection) => {
   })
 
   // GET position statistics for a period
-  router.get("/stats/positions", verifyToken, async (req, res) => {
+  router.get("/stats/positions", verifyToken, requireBranch, async (req, res) => {
     try {
       const db = getDb()
       const { startDate, endDate } = req.query
@@ -540,7 +554,7 @@ module.exports = (nazoratConnection) => {
 
       const grouped = await collection
         .aggregate([
-          { $match: { date: { $gte: startDate, $lte: endDate } } },
+          { $match: { branchId: req.branchId, date: { $gte: startDate, $lte: endDate } } },
           { $group: { _id: "$id" } },
         ])
         .toArray()
@@ -551,7 +565,7 @@ module.exports = (nazoratConnection) => {
       for (let offset = 0; offset < userIds.length; offset += 500) {
         const chunk = userIds.slice(offset, offset + 500)
         const users = await cacheCollection
-          .find({ USER_NO: { $in: chunk } }, { projection: { USER_NO: 1, USER_POSITION: 1 } })
+          .find({ branchId: req.branchId, USER_NO: { $in: chunk } }, { projection: { USER_NO: 1, USER_POSITION: 1 } })
           .toArray()
         const usersById = new Map(users.map((user) => [user.USER_NO, user]))
 

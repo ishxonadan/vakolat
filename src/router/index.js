@@ -142,6 +142,15 @@ const router = createRouter({
           },
         },
         {
+          path: "/filiallar",
+          name: "filiallar",
+          component: () => import("@/views/pages/filiallar.vue"),
+          meta: {
+            requiresAuth: true,
+            requiredLevel: "rais",
+          },
+        },
+        {
           path: "/settings",
           name: "settings",
           component: () => import("@/views/settings/SettingsPage.vue"),

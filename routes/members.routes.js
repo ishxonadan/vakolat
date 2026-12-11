@@ -2,7 +2,12 @@ module.exports = (nazorat, vakolat) => {
   const express = require("express")
   const router = express.Router()
   const mongoose = require("mongoose") // Import mongoose to use Schema
-  const { verifyToken, checkPermissions, checkAnyPermissions } = require("../src/middleware/auth.middleware")
+  const {
+    verifyToken,
+    requireBranch,
+    checkPermissions,
+    checkAnyPermissions,
+  } = require("../src/middleware/auth.middleware")
   const {
     buildMemberSearchFilter,
     parseLimit,
@@ -11,10 +16,15 @@ module.exports = (nazorat, vakolat) => {
     userNoSortKey,
   } = require("../src/utils/memberSearchFilter")
   const { positionName, readMemberCategories } = require("../src/data/member-categories.defaults")
-  const { fetchNextUserMaskId, registerUznelUser, setPositionCatalog } = require("../src/services/uznel.service")
+  const { registerUznelUser, setPositionCatalog } = require("../src/services/uznel.service")
+  const { allocateNextMemberId } = require("../src/utils/branchContext")
+
+  const canViewMembers = [checkAnyPermissions(["view_members", "manage_members"]), requireBranch]
+  const canManageMembers = [checkPermissions(["manage_members"]), requireBranch]
 
   const cacheSchema = new mongoose.Schema(
     {
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       USER_NO: String,
       ADDRS: String,
       BIRTHDAY: String,
@@ -228,21 +238,37 @@ module.exports = (nazorat, vakolat) => {
   if (nazorat.readyState === 1) prepareMemberList()
   else nazorat.once("connected", prepareMemberList)
 
-  router.post("/uznel-id", verifyToken, checkPermissions(["manage_members"]), async (req, res) => {
+  // Local per-branch member ID (replaces Uznel for direct registration)
+  router.post("/next-id", ...canManageMembers, async (req, res) => {
     try {
-      const userNo = await fetchNextUserMaskId()
-      res.json({ success: true, USER_NO: userNo })
+      const Branch = req.app.locals.Branch
+      const { USER_NO } = await allocateNextMemberId(Branch, req.branchId)
+      res.json({ success: true, USER_NO })
     } catch (error) {
-      console.error("Uznel ID error:", error.message)
-      res.status(502).json({ error: error.message || "Uznel ID olinmadi" })
+      console.error("next-id error:", error.message)
+      res.status(502).json({ error: error.message || "ID olinmadi" })
     }
   })
 
-  router.post("/uznel-sync", verifyToken, checkPermissions(["manage_members"]), async (req, res) => {
+  // Backward-compatible alias
+  router.post("/uznel-id", ...canManageMembers, async (req, res) => {
+    try {
+      const Branch = req.app.locals.Branch
+      const { USER_NO } = await allocateNextMemberId(Branch, req.branchId)
+      res.json({ success: true, USER_NO })
+    } catch (error) {
+      console.error("next-id alias error:", error.message)
+      res.status(502).json({ error: error.message || "ID olinmadi" })
+    }
+  })
+
+  router.post("/uznel-sync", ...canManageMembers, async (req, res) => {
     try {
       const body = req.body || {}
       const userNo = String(body.USER_NO || body.USER_ID || "").trim()
-      const existing = userNo ? await CacheUser.findOne({ USER_NO: userNo }).lean() : null
+      const existing = userNo
+        ? await CacheUser.findOne({ USER_NO: userNo, branchId: req.branchId }).lean()
+        : null
       const member = {
         ...body,
         USER_SEQ_NO: body.USER_SEQ_NO || existing?.USER_SEQ_NO || existing?.SEQUENCE_NO,
@@ -255,7 +281,7 @@ module.exports = (nazorat, vakolat) => {
       const result = await registerUznelUser(member)
       if (result?.USER_NO && (result.USER_SEQ_NO || result.SEQUENCE_NO)) {
         await CacheUser.findOneAndUpdate(
-          { USER_NO: result.USER_NO },
+          { USER_NO: result.USER_NO, branchId: req.branchId },
           {
             $set: {
               USER_SEQ_NO: result.USER_SEQ_NO,
@@ -264,6 +290,7 @@ module.exports = (nazorat, vakolat) => {
               UZNEL_SYNCED_AT: new Date().toISOString(),
               UZNEL_ORG_ROW: result.UZNEL_ORG_ROW,
               LIB_USE_LDATE: result.LIB_USE_LDATE,
+              branchId: req.branchId,
             },
           },
         )
@@ -276,13 +303,13 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // Get all members with pagination, filtering, and sorting
-  router.get("/", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.get("/", ...canViewMembers, async (req, res) => {
     try {
       const page = Number.parseInt(req.query.page) || 1
       const limit = Number.parseInt(req.query.limit) || 50
       const skip = (page - 1) * limit
 
-      const filter = {}
+      const filter = { branchId: req.branchId }
 
       // Handle multi-field search
       if (req.query.filters) {
@@ -322,7 +349,7 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // UbiViewer / UZB card print config (must be before /:id)
-  router.get("/card-print-config", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), (_req, res) => {
+  router.get("/card-print-config", ...canViewMembers, (_req, res) => {
     const actionUrl = process.env.UZNEL_URL || "https://uznel.natlib.uz:444/FN/Manager/action.do"
     const fnBase = String(actionUrl).replace(/\/Manager\/action\.do(?:\?.*)?$/i, "/")
     res.json({
@@ -337,11 +364,13 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // Get statistics (must be before /:id)
-  router.get("/stats/summary", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.get("/stats/summary", ...canViewMembers, async (req, res) => {
     try {
-      const total = await CacheUser.countDocuments()
-      const active = await CacheUser.countDocuments({ STATUS_CODE: "0001" })
+      const branchFilter = { branchId: req.branchId }
+      const total = await CacheUser.countDocuments(branchFilter)
+      const active = await CacheUser.countDocuments({ ...branchFilter, STATUS_CODE: "0001" })
       const byPosition = await CacheUser.aggregate([
+        { $match: branchFilter },
         { $group: { _id: "$USER_POSITION", count: { $sum: 1 } } },
         { $sort: { count: -1 } },
       ])
@@ -358,12 +387,15 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // Search members with complex filter data in request body
-  router.post("/search", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.post("/search", ...canViewMembers, async (req, res) => {
     try {
       const page = parsePage(req.body)
       const limit = parseLimit(req.body, { max: req.body.export ? 5000 : 500 })
       const skip = (page - 1) * limit
-      const filter = buildMemberSearchFilter(req.body, undefined, await memberCategories())
+      const filter = {
+        ...buildMemberSearchFilter(req.body, undefined, await memberCategories()),
+        branchId: req.branchId,
+      }
       const sort = parseSort(req.body)
       const includePhoto = req.body?.includePhoto === true || req.body?.includePhoto === "true"
       const sortField = req.body?.sortField || "INSERT_DATE"
@@ -390,7 +422,7 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // Update member
-  router.put("/:userNo", verifyToken, checkPermissions(["manage_members"]), async (req, res) => {
+  router.put("/:userNo", ...canManageMembers, async (req, res) => {
     try {
       const { userNo } = req.params
       const updateData = req.body
@@ -399,13 +431,14 @@ module.exports = (nazorat, vakolat) => {
       delete updateData._id
       delete updateData.__v
       delete updateData.REG_AT
+      delete updateData.branchId
       updateData.ID_NUM = userNoSortKey(updateData.USER_NO || userNo)
       if (updateData.USER_POSITION != null) {
         updateData.USER_POSITION = await storedPosition(updateData.USER_POSITION)
       }
 
       const result = await CacheUser.findOneAndUpdate(
-        { USER_NO: userNo },
+        { USER_NO: userNo, branchId: req.branchId },
         { $set: updateData },
         { new: true, runValidators: true },
       )
@@ -422,7 +455,7 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // Create new member
-  router.post("/", verifyToken, checkPermissions(["manage_members"]), async (req, res) => {
+  router.post("/", ...canManageMembers, async (req, res) => {
     try {
       const body = { ...req.body }
       delete body._id
@@ -432,6 +465,7 @@ module.exports = (nazorat, vakolat) => {
       if (body.USER_POSITION != null) body.USER_POSITION = await storedPosition(body.USER_POSITION)
       const newMember = new CacheUser({
         ...body,
+        branchId: req.branchId,
         REG_AT: Date.now(),
         ID_NUM: userNoSortKey(body.USER_NO),
       })
@@ -444,9 +478,9 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // Get member by USER_NO
-  router.get("/by-user-no/:userNo", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.get("/by-user-no/:userNo", ...canViewMembers, async (req, res) => {
     try {
-      const member = await CacheUser.findOne({ USER_NO: req.params.userNo })
+      const member = await CacheUser.findOne({ USER_NO: req.params.userNo, branchId: req.branchId })
       if (!member) {
         return res.status(404).json({ error: "Member not found" })
       }
@@ -458,9 +492,9 @@ module.exports = (nazorat, vakolat) => {
   })
 
   // Get single member by Mongo ID (keep after concrete GET paths)
-  router.get("/:id", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.get("/:id", ...canViewMembers, async (req, res) => {
     try {
-      const member = await CacheUser.findById(req.params.id)
+      const member = await CacheUser.findOne({ _id: req.params.id, branchId: req.branchId })
       if (!member) {
         return res.status(404).json({ error: "Member not found" })
       }

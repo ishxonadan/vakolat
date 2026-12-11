@@ -220,6 +220,12 @@ const menuItems = [
         ]
       },
       {
+        label: "Filiallar",
+        icon: 'pi pi-fw pi-building',
+        to: "/filiallar",
+        requiredLevel: "rais",
+      },
+      {
         label: "Tizim boshqaruvi",
         icon: 'pi pi-fw pi-sliders-h',
         to: "/system",

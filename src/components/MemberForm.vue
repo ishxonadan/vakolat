@@ -95,7 +95,7 @@
                   outlined
                   :loading="fetchingUserNo"
                   :disabled="fetchingUserNo"
-                  aria-label="Uznel ID olish"
+                  aria-label="Yangi a'zo ID olish"
                   @click="fetchUznelUserId"
                 />
               </div>
@@ -1053,9 +1053,9 @@ async function fetchUznelUserId() {
   if (!canManageMembers.value || props.isEditMode || fetchingUserNo.value) return
   fetchingUserNo.value = true
   try {
-    const response = await apiService.post('/members/uznel-id', {})
+    const response = await apiService.post('/members/next-id', {})
     const nextId = String(response?.USER_NO || '').trim()
-    if (!nextId) throw new Error('Uznel ID olinmadi')
+    if (!nextId) throw new Error('ID olinmadi')
     const previousId = userNo.value.trim()
     userNo.value = nextId
     if (!uznelPassword.value.trim() || uznelPassword.value.trim() === previousId) {
@@ -1070,7 +1070,7 @@ async function fetchUznelUserId() {
   } catch (error) {
     toast.add({
       severity: 'error',
-      summary: 'Uznel ID',
+      summary: 'A\'zo ID',
       detail: error.message || 'ID olinmadi',
       life: 3500
     })

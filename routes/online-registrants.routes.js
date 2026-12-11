@@ -2,7 +2,12 @@ module.exports = (vakolat, nazorat) => {
   const express = require("express")
   const router = express.Router()
   const mongoose = require("mongoose")
-  const { verifyToken, checkPermissions, checkAnyPermissions } = require("../src/middleware/auth.middleware")
+  const {
+    checkPermissions,
+    checkAnyPermissions,
+    requireBranch,
+  } = require("../src/middleware/auth.middleware")
+  const { toObjectId } = require("../src/utils/branchContext")
   const {
     buildMemberSearchFilter,
     parseLimit,
@@ -19,6 +24,7 @@ module.exports = (vakolat, nazorat) => {
   }
 
   const memberFields = {
+    branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
     USER_NO: String,
     ADDRS: String,
     BIRTHDAY: String,
@@ -85,6 +91,27 @@ module.exports = (vakolat, nazorat) => {
     nazorat.models.CacheUser ||
     nazorat.model("CacheUser", new mongoose.Schema(memberFields, { collection: "cache" }))
 
+  const canViewMembers = [checkAnyPermissions(["view_members", "manage_members"]), requireBranch]
+  const canManageMembers = [checkPermissions(["manage_members"]), requireBranch]
+
+  /**
+   * Public (secret-protected) registration has no user session: branch comes from
+   * payload.branchId / payload.branchCode, ONLINE_REGISTRATION_BRANCH_ID, or the default NLU branch.
+   */
+  async function resolvePublicBranchId(raw = {}) {
+    const Branch = vakolat.model("Branch")
+    const explicit = toObjectId(raw.branchId || process.env.ONLINE_REGISTRATION_BRANCH_ID)
+    if (explicit) {
+      const branch = await Branch.findOne({ _id: explicit, isActive: { $ne: false } }).select("_id").lean()
+      if (branch) return branch._id
+    }
+    const code = String(raw.branchCode || process.env.ONLINE_REGISTRATION_BRANCH_CODE || "NLU")
+      .trim()
+      .toUpperCase()
+    const byCode = await Branch.findOne({ code, isActive: { $ne: false } }).select("_id").lean()
+    return byCode ? byCode._id : null
+  }
+
   const USER_NO_PREFIX = "RRR"
   const USER_NO_DIGITS = 6
   const USER_NO_REGEX = /^RRR\d{6}$/
@@ -121,6 +148,8 @@ module.exports = (vakolat, nazorat) => {
     delete data._id
     delete data.__v
     delete data.secret
+    delete data.branchId
+    delete data.branchCode
     // USER_NO is always server-assigned (RRR000001, …)
     delete data.USER_NO
     return data
@@ -142,15 +171,16 @@ module.exports = (vakolat, nazorat) => {
     return data
   }
 
-  async function syncToCache(data) {
+  async function syncToCache(data, branchId) {
     const cachePayload = sanitizePayload(data)
+    cachePayload.branchId = branchId
     // restore USER_NO after sanitize (create/update always have it)
     cachePayload.USER_NO = data.USER_NO
     cachePayload.ID_NUM = userNoSortKey(data.USER_NO)
     if (cachePayload.USER_POSITION != null) {
       let rows
       try {
-        rows = (await readMemberCategories(vakolat.model("MemberCategory"))).rows
+        rows = (await readMemberCategories(vakolat.model("MemberCategory"), branchId)).rows
       } catch (error) {
         console.error("Member categories:", error.message)
       }
@@ -158,7 +188,7 @@ module.exports = (vakolat, nazorat) => {
     }
     delete cachePayload._id
     await CacheUser.findOneAndUpdate(
-      { USER_NO: cachePayload.USER_NO },
+      { branchId, USER_NO: cachePayload.USER_NO },
       { $set: cachePayload },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     )
@@ -167,11 +197,20 @@ module.exports = (vakolat, nazorat) => {
   /**
    * Create online registrant and upsert into nazorat.cache.
    * Always assigns USER_NO as RRR###### and returns it on member.
+   * @param {object} rawData
+   * @param {{ branchId?: any }} [options] branchId from req.branchId; omitted for public API (resolved from payload/env/default)
    * @returns {{ member: object }}
    * @throws {{ status: number, error: string }}
    */
-  async function createOnlineRegistrant(rawData) {
+  async function createOnlineRegistrant(rawData, options = {}) {
     const payload = sanitizePayload(rawData)
+    const branchId = toObjectId(options.branchId) || (await resolvePublicBranchId(rawData))
+    if (!branchId) {
+      const err = new Error("Branch not found")
+      err.status = 400
+      err.error = "Filial topilmadi"
+      throw err
+    }
 
     if (!payload.USER_NAME || !String(payload.USER_NAME).trim()) {
       const err = new Error("USER_NAME is required")
@@ -186,14 +225,15 @@ module.exports = (vakolat, nazorat) => {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         const data = await applyCreateDefaults({ ...payload })
+        data.branchId = branchId
 
-        const existingOnline = await OnlineRegistrant.findOne({ USER_NO: data.USER_NO }).lean()
+        const existingOnline = await OnlineRegistrant.findOne({ branchId, USER_NO: data.USER_NO }).lean()
         if (existingOnline) {
           continue
         }
 
         const savedMember = await new OnlineRegistrant(data).save()
-        await syncToCache(savedMember.toObject ? savedMember.toObject() : savedMember)
+        await syncToCache(savedMember.toObject ? savedMember.toObject() : savedMember, branchId)
 
         return { member: savedMember }
       } catch (error) {
@@ -212,19 +252,20 @@ module.exports = (vakolat, nazorat) => {
   }
 
   router.createOnlineRegistrant = createOnlineRegistrant
+  router.resolvePublicBranchId = resolvePublicBranchId
 
-  router.post("/search", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.post("/search", ...canViewMembers, async (req, res) => {
     try {
       const page = parsePage(req.body)
       const limit = parseLimit(req.body, { max: req.body.export ? 5000 : 500 })
       const skip = (page - 1) * limit
       let rows
       try {
-        rows = (await readMemberCategories(vakolat.model("MemberCategory"))).rows
+        rows = (await readMemberCategories(vakolat.model("MemberCategory"), req.branchId)).rows
       } catch (error) {
         console.error("Member categories:", error.message)
       }
-      const filter = buildMemberSearchFilter(req.body, undefined, rows)
+      const filter = { ...buildMemberSearchFilter(req.body, undefined, rows), branchId: req.branchId }
       const sort = parseSort(req.body)
       const includePhoto = req.body?.includePhoto === true || req.body?.includePhoto === "true"
 
@@ -245,9 +286,9 @@ module.exports = (vakolat, nazorat) => {
     }
   })
 
-  router.get("/by-user-no/:userNo", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.get("/by-user-no/:userNo", ...canViewMembers, async (req, res) => {
     try {
-      const member = await OnlineRegistrant.findOne({ USER_NO: req.params.userNo })
+      const member = await OnlineRegistrant.findOne({ branchId: req.branchId, USER_NO: req.params.userNo })
       if (!member) {
         return res.status(404).json({ error: "Online registrant not found" })
       }
@@ -258,9 +299,9 @@ module.exports = (vakolat, nazorat) => {
     }
   })
 
-  router.get("/:id", verifyToken, checkAnyPermissions(["view_members", "manage_members"]), async (req, res) => {
+  router.get("/:id", ...canViewMembers, async (req, res) => {
     try {
-      const member = await OnlineRegistrant.findById(req.params.id)
+      const member = await OnlineRegistrant.findOne({ _id: req.params.id, branchId: req.branchId })
       if (!member) {
         return res.status(404).json({ error: "Online registrant not found" })
       }
@@ -271,9 +312,9 @@ module.exports = (vakolat, nazorat) => {
     }
   })
 
-  router.post("/", verifyToken, checkPermissions(["manage_members"]), async (req, res) => {
+  router.post("/", ...canManageMembers, async (req, res) => {
     try {
-      const { member } = await createOnlineRegistrant(req.body)
+      const { member } = await createOnlineRegistrant(req.body, { branchId: req.branchId })
       res.status(201).json({ success: true, member })
     } catch (error) {
       if (error.status) {
@@ -284,13 +325,13 @@ module.exports = (vakolat, nazorat) => {
     }
   })
 
-  router.put("/:userNo", verifyToken, checkPermissions(["manage_members"]), async (req, res) => {
+  router.put("/:userNo", ...canManageMembers, async (req, res) => {
     try {
       const { userNo } = req.params
       const updateData = sanitizePayload(req.body)
 
       const result = await OnlineRegistrant.findOneAndUpdate(
-        { USER_NO: userNo },
+        { branchId: req.branchId, USER_NO: userNo },
         { $set: updateData },
         { new: true, runValidators: true },
       )
@@ -299,7 +340,7 @@ module.exports = (vakolat, nazorat) => {
         return res.status(404).json({ error: "Online registrant not found" })
       }
 
-      await syncToCache({ ...result.toObject(), USER_NO: userNo })
+      await syncToCache({ ...result.toObject(), USER_NO: userNo }, req.branchId)
 
       res.json({ success: true, member: result })
     } catch (error) {

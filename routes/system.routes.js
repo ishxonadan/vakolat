@@ -1,22 +1,27 @@
 const express = require("express")
-const { verifyToken, checkPermissions } = require("../src/middleware/auth.middleware")
+const { verifyToken, checkPermissions, requireBranch } = require("../src/middleware/auth.middleware")
 
 module.exports = (vakolat) => {
   const router = express.Router()
   const SystemSettings = vakolat.model("SystemSettings")
 
-  const getOrCreateSettings = async () => {
-    let doc = await SystemSettings.findOne()
+  const getOrCreateSettings = async (branchId) => {
+    let doc = await SystemSettings.findOne({ branchId })
     if (!doc) {
-      doc = await SystemSettings.create({ paymentRequireZalForServiceProvision: false })
+      try {
+        doc = await SystemSettings.create({ branchId, paymentRequireZalForServiceProvision: false })
+      } catch (error) {
+        if (error?.code !== 11000) throw error
+        doc = await SystemSettings.findOne({ branchId })
+      }
     }
     return doc
   }
 
   /** Har qanday tizim foydalanuvchisi (masalan xizmat ko'rsatish sahifasi uchun) */
-  router.get("/settings", verifyToken, async (req, res) => {
+  router.get("/settings", verifyToken, requireBranch, async (req, res) => {
     try {
-      const doc = await getOrCreateSettings()
+      const doc = await getOrCreateSettings(req.branchId)
       res.json({
         paymentRequireZalForServiceProvision: !!doc.paymentRequireZalForServiceProvision,
       })
@@ -27,14 +32,14 @@ module.exports = (vakolat) => {
   })
 
   /** Faqat system_manage (rais middleware orqali ham kiradi) */
-  router.put("/settings", verifyToken, checkPermissions(["system_manage"]), async (req, res) => {
+  router.put("/settings", checkPermissions(["system_manage"]), requireBranch, async (req, res) => {
     try {
       if (typeof req.body.paymentRequireZalForServiceProvision !== "boolean") {
         return res.status(400).json({
           error: "paymentRequireZalForServiceProvision (boolean) yuborilishi kerak",
         })
       }
-      const doc = await getOrCreateSettings()
+      const doc = await getOrCreateSettings(req.branchId)
       doc.paymentRequireZalForServiceProvision = req.body.paymentRequireZalForServiceProvision
       await doc.save()
       res.json({

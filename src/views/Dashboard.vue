@@ -95,7 +95,14 @@ const fetchTvStats = async () => {
   loading.value = true
   const startedAt = Date.now()
   try {
-    const response = await fetch('/api/tv/stats')
+    const token = localStorage.getItem('token')
+    const branchId = localStorage.getItem('activeBranchId')
+    const response = await fetch('/api/tv/stats', {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(branchId ? { 'X-Branch-Id': branchId } : {}),
+      },
+    })
     if (response.ok) {
       const data = await response.json()
       stats.value = {

@@ -119,10 +119,10 @@ function expandPositionValues(values, categories) {
   return out
 }
 
-async function readMemberCategories(MemberCategory) {
+async function readMemberCategories(MemberCategory, branchId = null) {
   const defaults = DEFAULT_MEMBER_CATEGORIES.map((row) => ({ ...row }))
   if (!MemberCategory) return { rows: defaults, fromDb: false }
-  const docs = await MemberCategory.find().select("code name kafedra").lean()
+  const docs = await MemberCategory.find(branchId ? { branchId } : {}).select("code name kafedra").lean()
   const byCode = new Map(defaults.map((row) => [row.code, row]))
   for (const doc of docs) {
     const code = normalizeCategoryCode(doc.code)

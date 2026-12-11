@@ -5,11 +5,15 @@
  */
 import authService from '@/service/auth.service'
 
-export const authHeaders = (extra = {}) => ({
-  'Content-Type': 'application/json',
-  'Authorization': `Bearer ${authService.getToken()}`,
-  ...extra,
-})
+export const authHeaders = (extra = {}) => {
+  const branchId = authService.getActiveBranchId?.() || localStorage.getItem('activeBranchId')
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${authService.getToken()}`,
+    ...(branchId ? { 'X-Branch-Id': branchId } : {}),
+    ...extra,
+  }
+}
 
 /**
  * Wrapper for fetch that automatically adds auth headers.
@@ -19,8 +23,7 @@ export const apiFetch = (url, options = {}) => {
   return fetch(url, {
     ...rest,
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${authService.getToken()}`,
+      ...authHeaders(),
       ...(headers || {}),
     },
   })

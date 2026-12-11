@@ -13,9 +13,20 @@ const submitting = ref(false);
 const feedback = ref('');
 const feedbackError = ref(false);
 
+const showBranchPicker = ref(false);
+const branchOptions = ref([]);
+const selectedBranchId = ref('');
+const dontAskAgain = ref(false);
+const pendingLogin = ref(null);
+
 onMounted(() => {
   checked.value = localStorage.getItem('rememberMe') === 'true';
 });
+
+const enterCabinet = () => {
+  localStorage.setItem('rememberMe', String(checked.value));
+  router.push('/');
+};
 
 const login = async () => {
   feedback.value = '';
@@ -26,9 +37,23 @@ const login = async () => {
   try {
     const result = await authService.login(email.value, password.value, checked.value);
 
+    if (result.success && result.needsBranchPicker) {
+      pendingLogin.value = {
+        nickname: email.value,
+        password: password.value,
+        rememberMe: checked.value,
+      };
+      branchOptions.value = result.branches || [];
+      selectedBranchId.value = branchOptions.value[0]?.id || '';
+      dontAskAgain.value = false;
+      showBranchPicker.value = true;
+      feedback.value = 'Filialni tanlang';
+      feedbackError.value = false;
+      return;
+    }
+
     if (result.success) {
-      localStorage.setItem('rememberMe', String(checked.value));
-      router.push('/');
+      enterCabinet();
       return;
     }
 
@@ -38,6 +63,39 @@ const login = async () => {
     console.error('Login error:', error);
     feedbackError.value = true;
     feedback.value = 'Xatolik yuz berdi';
+  } finally {
+    submitting.value = false;
+  }
+};
+
+const confirmBranch = async () => {
+  if (!selectedBranchId.value) {
+    feedbackError.value = true;
+    feedback.value = 'Filial tanlang';
+    return;
+  }
+  submitting.value = true;
+  feedback.value = 'Filial tanlanmoqda...';
+  feedbackError.value = false;
+  try {
+    const pending = pendingLogin.value || {};
+    const result = await authService.selectBranch({
+      nickname: pending.nickname || email.value,
+      password: pending.password || password.value,
+      rememberMe: pending.rememberMe ?? checked.value,
+      branchId: selectedBranchId.value,
+      skipBranchPrompt: dontAskAgain.value,
+    });
+    if (!result.success) {
+      feedbackError.value = true;
+      feedback.value = result.error || 'Filial tanlanmadi';
+      return;
+    }
+    showBranchPicker.value = false;
+    enterCabinet();
+  } catch (error) {
+    feedbackError.value = true;
+    feedback.value = 'Filial tanlashda xatolik';
   } finally {
     submitting.value = false;
   }
@@ -121,6 +179,30 @@ const login = async () => {
         </p>
       </form>
     </main>
+
+    <div v-if="showBranchPicker" class="branch-modal" role="dialog" aria-modal="true" aria-label="Filial tanlash">
+      <div class="branch-card">
+        <h2>Filialni tanlang</h2>
+        <p class="branch-hint">Qaysi filial kabinetiga kirmoqchisiz?</p>
+        <div class="branch-list">
+          <label v-for="branch in branchOptions" :key="branch.id" class="branch-option">
+            <input v-model="selectedBranchId" type="radio" name="branch" :value="branch.id" />
+            <span>
+              <strong>{{ branch.name }}</strong>
+              <small>{{ [branch.city, branch.code, branch.memberIdPrefix].filter(Boolean).join(' · ') }}</small>
+            </span>
+          </label>
+        </div>
+        <label class="remember branch-skip">
+          <input v-model="dontAskAgain" type="checkbox" />
+          <span>Boshqa so'ralmasin</span>
+        </label>
+        <button class="submit" type="button" :disabled="submitting || !selectedBranchId" @click="confirmBranch">
+          <span>Davom etish</span>
+          <i class="pi pi-arrow-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
   </div>
 
   <footer class="login-footer">© 2026 O'zbekiston Milliy kutubxonasi</footer>
@@ -135,6 +217,71 @@ const login = async () => {
   background: #f8f9ff;
   color: #0b1c30;
   font-family: Lato, sans-serif;
+  position: relative;
+}
+
+.branch-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(11, 28, 48, 0.45);
+}
+
+.branch-card {
+  width: min(440px, 100%);
+  background: #fff;
+  border-radius: 24px;
+  border: 1px solid #bec9c4;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.branch-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.branch-hint {
+  margin: 0;
+  color: #5a6b78;
+  font-size: 0.95rem;
+}
+
+.branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.branch-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid #d7e0e8;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.branch-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.branch-option small {
+  color: #5a6b78;
+}
+
+.branch-skip {
+  margin-top: 4px;
 }
 
 .brand {

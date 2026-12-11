@@ -1,6 +1,6 @@
 const express = require("express")
 const mongoose = require("mongoose")
-const { verifyToken, checkPermissions, checkAnyPermissions } = require("../src/middleware/auth.middleware")
+const { checkPermissions, checkAnyPermissions, requireBranch } = require("../src/middleware/auth.middleware")
 
 module.exports = (nazorat, vakolat) => {
   const router = express.Router()
@@ -17,16 +17,22 @@ module.exports = (nazorat, vakolat) => {
   const PaymentServiceProvision = vakolat.model("PaymentServiceProvision")
   const SystemSettings = vakolat.model("SystemSettings")
 
-  const getOrCreateSystemSettings = async () => {
-    let doc = await SystemSettings.findOne()
+  const getOrCreateSystemSettings = async (branchId) => {
+    let doc = await SystemSettings.findOne({ branchId })
     if (!doc) {
-      doc = await SystemSettings.create({ paymentRequireZalForServiceProvision: false })
+      try {
+        doc = await SystemSettings.create({ branchId, paymentRequireZalForServiceProvision: false })
+      } catch (error) {
+        if (error?.code !== 11000) throw error
+        doc = await SystemSettings.findOne({ branchId })
+      }
     }
     return doc
   }
 
   const cacheSchema = new mongoose.Schema(
     {
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       USER_NO: String,
       USER_NAME: String,
       USER_POSITION: String,
@@ -41,9 +47,9 @@ module.exports = (nazorat, vakolat) => {
     if (!Number.isFinite(parsed) || parsed <= 0) return null
     return parsed
   }
-  const resolveServiceNameById = async (serviceId, session = null) => {
+  const resolveServiceNameById = async (serviceId, session = null, branchId = null) => {
     if (!serviceId) return ""
-    let query = PaymentService.findById(serviceId).select("name").lean()
+    let query = PaymentService.findOne({ _id: serviceId, branchId }).select("name").lean()
     if (session) query = query.session(session)
     const service = await query
     return String(service?.name || "").trim()
@@ -92,10 +98,10 @@ module.exports = (nazorat, vakolat) => {
     if (/^\d{9}$/.test(raw)) return `AAA${raw}`
     return raw
   }
-  const resolveMemberNameByUserNo = async (userNo) => {
+  const resolveMemberNameByUserNo = async (userNo, branchId) => {
     const normalized = String(userNo || "").trim()
     if (!normalized) return ""
-    const member = await CacheUser.findOne({ USER_NO: normalized }).select("USER_NAME").lean()
+    const member = await CacheUser.findOne({ branchId, USER_NO: normalized }).select("USER_NAME").lean()
     return String(member?.USER_NAME || "").trim()
   }
   const isTransactionUnsupportedError = (error) => {
@@ -124,10 +130,7 @@ module.exports = (nazorat, vakolat) => {
     }
   }
 
-  let balanceCacheInitialized = false
-  let balanceCacheInitPromise = null
-
-  const buildBalanceAggregate = (match = {}) => [
+    const buildBalanceAggregate = (match = {}) => [
     { $match: match },
     {
       $group: {
@@ -153,11 +156,11 @@ module.exports = (nazorat, vakolat) => {
     },
   ]
 
-  const recalculateUserBalance = async (userNo, session = null) => {
-    const rows = await PaymentTransaction.aggregate(buildBalanceAggregate({ userNo })).session(session || null)
+  const recalculateUserBalance = async (userNo, session = null, branchId = null) => {
+    const rows = await PaymentTransaction.aggregate(buildBalanceAggregate({ branchId, userNo })).session(session || null)
     const calculatedBalance = rows.length > 0 ? Number(rows[0].balance || 0) : 0
     const account = await PaymentAccount.findOneAndUpdate(
-      { userNo },
+      { branchId, userNo },
       {
         $set: {
           balance: calculatedBalance,
@@ -170,33 +173,33 @@ module.exports = (nazorat, vakolat) => {
     return account
   }
 
-  const ensureBalanceCacheInitialized = async () => {
-    if (balanceCacheInitialized) return
-    if (balanceCacheInitPromise) {
-      await balanceCacheInitPromise
+  const balanceCacheInit = new Map()
+
+  const ensureBalanceCacheInitialized = async (branchId) => {
+    const key = String(branchId)
+    const state = balanceCacheInit.get(key)
+    if (state === true) return
+    if (state) {
+      await state
       return
     }
 
-    balanceCacheInitPromise = (async () => {
+    const promise = (async () => {
       const [hasAnyAccount, hasAnyTx] = await Promise.all([
-        PaymentAccount.exists({}),
-        PaymentTransaction.exists({}),
+        PaymentAccount.exists({ branchId }),
+        PaymentTransaction.exists({ branchId }),
       ])
 
       // Fast path for normal operation:
       // - if accounts already exist, trust cached balances maintained by write endpoints
       // - if no transactions exist, nothing to bootstrap
-      if (hasAnyAccount || !hasAnyTx) {
-        balanceCacheInitialized = true
-        balanceCacheInitPromise = null
-        return
-      }
+      if (hasAnyAccount || !hasAnyTx) return
 
-      // Bootstrap path (fresh DB with transactions but no account cache yet).
-      const rows = await PaymentTransaction.aggregate(buildBalanceAggregate({}))
+      // Bootstrap path (branch has transactions but no account cache yet).
+      const rows = await PaymentTransaction.aggregate(buildBalanceAggregate({ branchId }))
       for (const row of rows) {
         await PaymentAccount.updateOne(
-          { userNo: row.userNo },
+          { branchId, userNo: row.userNo },
           {
             $set: {
               balance: Number(row.balance || 0),
@@ -207,19 +210,20 @@ module.exports = (nazorat, vakolat) => {
           { upsert: true },
         )
       }
-      balanceCacheInitialized = true
-      balanceCacheInitPromise = null
-    })().catch((error) => {
-      balanceCacheInitPromise = null
-      throw error
-    })
+    })()
 
-    await balanceCacheInitPromise
+    balanceCacheInit.set(key, promise)
+    try {
+      await promise
+      balanceCacheInit.set(key, true)
+    } catch (error) {
+      balanceCacheInit.delete(key)
+      throw error
+    }
   }
 
   router.get(
     "/accounts",
-    verifyToken,
     checkAnyPermissions([
       "payment_list_accounts",
       "payment_topup_user",
@@ -227,9 +231,10 @@ module.exports = (nazorat, vakolat) => {
       "payment_view_transactions",
       "payment_view_overview_stats",
     ]),
+    requireBranch,
     async (req, res) => {
       try {
-        await ensureBalanceCacheInitialized()
+        await ensureBalanceCacheInitialized(req.branchId)
         const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1)
         const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 200)
         const skip = (page - 1) * limit
@@ -245,6 +250,7 @@ module.exports = (nazorat, vakolat) => {
           const normalizedSearch = normalizeReaderId(search)
           const normalizedRegex = new RegExp(normalizedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")
           let matchingMembers = await CacheUser.find({
+            branchId: req.branchId,
             $or: [{ USER_NO: searchRegex }, { USER_NAME: searchRegex }],
           })
             .select("USER_NO")
@@ -255,6 +261,7 @@ module.exports = (nazorat, vakolat) => {
           // normalized user number when generic search yields nothing.
           if (!matchingMembers.length && normalizedSearch) {
             matchingMembers = await CacheUser.find({
+              branchId: req.branchId,
               $or: [{ USER_NO: normalizedRegex }, { USER_ID: normalizedRegex }, { CARD_NO: normalizedRegex }],
             })
               .select("USER_NO")
@@ -267,7 +274,7 @@ module.exports = (nazorat, vakolat) => {
           // We only recalculate missing account-cache entries after reading current cache below.
         }
 
-        const accountFilter = userNoFilter ? { userNo: { $in: userNoFilter } } : {}
+        const accountFilter = { branchId: req.branchId, ...(userNoFilter ? { userNo: { $in: userNoFilter } } : {}) }
         const [accounts, total] = await Promise.all([
           PaymentAccount.find(accountFilter).sort({ [sortField]: sortOrder }).skip(skip).limit(limit).lean(),
           PaymentAccount.countDocuments(accountFilter),
@@ -279,7 +286,7 @@ module.exports = (nazorat, vakolat) => {
           const missingUserNos = userNoFilter.filter((userNo) => !existingSet.has(userNo))
           // To preserve correctness, create exact cache rows only for missing users.
           for (const userNo of missingUserNos) {
-            const recalculated = await recalculateUserBalance(userNo)
+            const recalculated = await recalculateUserBalance(userNo, null, req.branchId)
             if (recalculated) {
               const row = recalculated.toObject ? recalculated.toObject() : recalculated
               normalizedAccounts.push(row)
@@ -304,7 +311,7 @@ module.exports = (nazorat, vakolat) => {
         }
 
         const userNos = normalizedAccounts.map((a) => a.userNo)
-        const members = await CacheUser.find({ USER_NO: { $in: userNos } })
+        const members = await CacheUser.find({ branchId: req.branchId, USER_NO: { $in: userNos } })
           .select("USER_NO USER_NAME USER_POSITION TEL_NO")
           .lean()
         const memberMap = new Map(members.map((m) => [m.USER_NO, m]))
@@ -322,7 +329,7 @@ module.exports = (nazorat, vakolat) => {
     },
   )
 
-  router.get("/accounts/overview", verifyToken, checkPermissions(["payment_view_overview_stats"]), async (req, res) => {
+  router.get("/accounts/overview", checkPermissions(["payment_view_overview_stats"]), requireBranch, async (req, res) => {
     try {
       const now = new Date()
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -352,18 +359,22 @@ module.exports = (nazorat, vakolat) => {
       }
 
       const [balancesRows, spendingRows, spendingMonthRows, spendingYearRows] = await Promise.all([
-        PaymentAccount.aggregate([{ $group: { _id: null, total: { $sum: "$balance" } } }]),
+        PaymentAccount.aggregate([
+          { $match: { branchId: req.branchId } },
+          { $group: { _id: null, total: { $sum: "$balance" } } },
+        ]),
         PaymentTransaction.aggregate([
+          { $match: { branchId: req.branchId } },
           { $project: spendProjection },
           { $group: { _id: null, total: { $sum: "$spendDelta" } } },
         ]),
         PaymentTransaction.aggregate([
-          { $match: { createdAt: { $gte: monthStart } } },
+          { $match: { branchId: req.branchId, createdAt: { $gte: monthStart } } },
           { $project: spendProjection },
           { $group: { _id: null, total: { $sum: "$spendDelta" } } },
         ]),
         PaymentTransaction.aggregate([
-          { $match: { createdAt: { $gte: yearStart } } },
+          { $match: { branchId: req.branchId, createdAt: { $gte: yearStart } } },
           { $project: spendProjection },
           { $group: { _id: null, total: { $sum: "$spendDelta" } } },
         ]),
@@ -383,7 +394,6 @@ module.exports = (nazorat, vakolat) => {
 
   router.get(
     "/accounts/:userNo",
-    verifyToken,
     checkAnyPermissions([
       "payment_provide_service",
       "payment_topup_user",
@@ -391,6 +401,7 @@ module.exports = (nazorat, vakolat) => {
       "payment_list_accounts",
       "payment_read_account",
     ]),
+    requireBranch,
     async (req, res) => {
       try {
         const userNo = String(req.params.userNo || "").trim()
@@ -398,9 +409,9 @@ module.exports = (nazorat, vakolat) => {
           return res.status(400).json({ error: "userNo talab qilinadi" })
         }
 
-        const recalculated = await recalculateUserBalance(userNo)
+        const recalculated = await recalculateUserBalance(userNo, null, req.branchId)
         const account = recalculated ? recalculated.toObject() : null
-        const member = await CacheUser.findOne({ USER_NO: userNo })
+        const member = await CacheUser.findOne({ branchId: req.branchId, USER_NO: userNo })
           .select("USER_NO USER_NAME USER_POSITION TEL_NO")
           .lean()
         res.json({
@@ -414,14 +425,14 @@ module.exports = (nazorat, vakolat) => {
     },
   )
 
-  router.post("/topup", verifyToken, checkPermissions(["payment_topup_user"]), async (req, res) => {
+  router.post("/topup", checkPermissions(["payment_topup_user"]), requireBranch, async (req, res) => {
     try {
       const userNo = String(req.body.userNo || "").trim()
       const amount = parsePositiveAmount(req.body.amount)
       const comment = String(req.body.comment || "")
       const serviceId = req.body.serviceId || null
       const departmentId = req.body.departmentId || null
-      const memberNameSnapshot = await resolveMemberNameByUserNo(userNo)
+      const memberNameSnapshot = await resolveMemberNameByUserNo(userNo, req.branchId)
 
       if (!userNo || !amount) {
         return res.status(400).json({ error: "userNo va amount talab qilinadi" })
@@ -430,9 +441,9 @@ module.exports = (nazorat, vakolat) => {
       let account
       let transaction
       await runWithOptionalTransaction(async (session) => {
-        const serviceName = await resolveServiceNameById(serviceId, session)
+        const serviceName = await resolveServiceNameById(serviceId, session, req.branchId)
         account = await PaymentAccount.findOneAndUpdate(
-          { userNo },
+          { branchId: req.branchId, userNo },
           { $inc: { balance: amount }, $setOnInsert: { status: "active", meta: {} } },
           { new: true, upsert: true, ...(session ? { session } : {}) },
         )
@@ -442,6 +453,7 @@ module.exports = (nazorat, vakolat) => {
         const [created] = await PaymentTransaction.create(
           [
             {
+              branchId: req.branchId,
               userNo,
               type: "top_up",
               amount,
@@ -469,14 +481,14 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
-  router.post("/spend", verifyToken, checkPermissions(["payment_withdraw_user"]), async (req, res) => {
+  router.post("/spend", checkPermissions(["payment_withdraw_user"]), requireBranch, async (req, res) => {
     try {
       const userNo = String(req.body.userNo || "").trim()
       const amount = parsePositiveAmount(req.body.amount)
       const comment = String(req.body.comment || "")
       const serviceId = req.body.serviceId || null
       const departmentId = req.body.departmentId || null
-      const memberNameSnapshot = await resolveMemberNameByUserNo(userNo)
+      const memberNameSnapshot = await resolveMemberNameByUserNo(userNo, req.branchId)
 
       if (!userNo || !amount) {
         return res.status(400).json({ error: "userNo va amount talab qilinadi" })
@@ -485,13 +497,13 @@ module.exports = (nazorat, vakolat) => {
       let account
       let transaction
       await runWithOptionalTransaction(async (session) => {
-        const serviceName = await resolveServiceNameById(serviceId, session)
-        let accountQuery = PaymentAccount.findOne({ userNo })
+        const serviceName = await resolveServiceNameById(serviceId, session, req.branchId)
+        let accountQuery = PaymentAccount.findOne({ branchId: req.branchId, userNo })
         if (session) accountQuery = accountQuery.session(session)
         account = await accountQuery
         if (!account) {
           account = await PaymentAccount.create(
-            [{ userNo, balance: 0, status: "active", meta: {} }],
+            [{ branchId: req.branchId, userNo, balance: 0, status: "active", meta: {} }],
             session ? { session } : {},
           ).then((list) => list[0])
         }
@@ -508,6 +520,7 @@ module.exports = (nazorat, vakolat) => {
         const [created] = await PaymentTransaction.create(
           [
             {
+              branchId: req.branchId,
               userNo,
               type: "spend",
               amount,
@@ -538,13 +551,13 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
-  router.get("/transactions", verifyToken, checkPermissions(["payment_view_transactions"]), async (req, res) => {
+  router.get("/transactions", checkPermissions(["payment_view_transactions"]), requireBranch, async (req, res) => {
     try {
       const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1)
       const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 200)
       const skip = (page - 1) * limit
 
-      const filter = {}
+      const filter = { branchId: req.branchId }
       if (req.query.userNo) filter.userNo = String(req.query.userNo).trim()
       if (req.query.type) filter.type = String(req.query.type).trim()
       if (req.query.serviceId) filter.serviceId = req.query.serviceId
@@ -569,7 +582,7 @@ module.exports = (nazorat, vakolat) => {
 
       const userNos = [...new Set(items.map((item) => String(item?.userNo || "").trim()).filter(Boolean))]
       const members = userNos.length
-        ? await CacheUser.find({ USER_NO: { $in: userNos } }).select("USER_NO USER_NAME").lean()
+        ? await CacheUser.find({ branchId: req.branchId, USER_NO: { $in: userNos } }).select("USER_NO USER_NAME").lean()
         : []
       const memberMap = new Map(members.map((item) => [String(item?.USER_NO || ""), String(item?.USER_NAME || "")]))
 
@@ -601,6 +614,7 @@ module.exports = (nazorat, vakolat) => {
             PaymentTransaction.aggregate([
               {
                 $match: {
+                  branchId: req.branchId,
                   userNo,
                   $or: [
                     { createdAt: { $lt: firstMarkerDate } },
@@ -622,6 +636,7 @@ module.exports = (nazorat, vakolat) => {
               { $group: { _id: null, total: { $sum: "$signedAmount" } } },
             ]),
             PaymentTransaction.find({
+              branchId: req.branchId,
               userNo,
               createdAt: { $gte: firstMarkerDate, $lte: lastMarkerDate },
             })
@@ -670,10 +685,10 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
-  router.get("/statistics", verifyToken, checkPermissions(["payment_view_payment_statistics"]), async (req, res) => {
+  router.get("/statistics", checkPermissions(["payment_view_payment_statistics"]), requireBranch, async (req, res) => {
     try {
       const { rangeStart, rangeEnd } = resolveStatisticsDateRange({ from: req.query.from, to: req.query.to })
-      const dateMatch = { createdAt: { $gte: rangeStart, $lte: rangeEnd } }
+      const dateMatch = { branchId: req.branchId, createdAt: { $gte: rangeStart, $lte: rangeEnd } }
 
       const [dailyTopupsRaw, userSpendingRaw, userSpendingMonthlyRaw] = await Promise.all([
         PaymentTransaction.aggregate([
@@ -783,7 +798,7 @@ module.exports = (nazorat, vakolat) => {
       const monthlyUserNos = userSpendingMonthlyRaw.map((item) => item?._id?.userNo).filter(Boolean)
       const userNos = [...new Set([...userSpendingRaw.map((item) => item._id).filter(Boolean), ...monthlyUserNos])]
       const members = userNos.length
-        ? await CacheUser.find({ USER_NO: { $in: userNos } }).select("USER_NO USER_NAME").lean()
+        ? await CacheUser.find({ branchId: req.branchId, USER_NO: { $in: userNos } }).select("USER_NO USER_NAME").lean()
         : []
       const memberMap = new Map(members.map((item) => [item.USER_NO, item.USER_NAME || ""]))
 
@@ -873,14 +888,15 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
-  router.get("/hall-statistics", verifyToken, checkPermissions(["payment_view_payment_statistics"]), async (req, res) => {
+  router.get("/hall-statistics", checkPermissions(["payment_view_payment_statistics"]), requireBranch, async (req, res) => {
     try {
       const { rangeStart, rangeEnd } = resolveStatisticsDateRange({ from: req.query.from, to: req.query.to })
-      const departments = await PaymentDepartment.find({ isActive: { $ne: false } }).select("name code isActive").lean()
+      const departments = await PaymentDepartment.find({ branchId: req.branchId, isActive: { $ne: false } }).select("name code isActive").lean()
       const activeIds = departments.map((department) => department._id)
       const grouped = await PaymentServiceProvision.aggregate([
         {
           $match: {
+            branchId: req.branchId,
             status: "active",
             departmentId: { $in: activeIds },
             createdAt: { $gte: rangeStart, $lte: rangeEnd },
@@ -978,14 +994,14 @@ module.exports = (nazorat, vakolat) => {
 
   router.get(
     "/service-provisions",
-    verifyToken,
     checkAnyPermissions(["payment_provide_service", "payment_view_transactions"]),
+    requireBranch,
     async (req, res) => {
       try {
         const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1)
         const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 20, 1), 200)
         const skip = (page - 1) * limit
-        const filter = {}
+        const filter = { branchId: req.branchId }
         if (req.query.userNo) filter.userNo = String(req.query.userNo).trim()
         if (req.query.status) filter.status = String(req.query.status).trim()
 
@@ -1011,8 +1027,8 @@ module.exports = (nazorat, vakolat) => {
 
   router.post(
     "/service-provisions",
-    verifyToken,
     checkPermissions(["payment_provide_service"]),
+    requireBranch,
     async (req, res) => {
       try {
         const userNo = String(req.body.userNo || "").trim()
@@ -1023,13 +1039,25 @@ module.exports = (nazorat, vakolat) => {
           return res.status(400).json({ error: "ID karta raqami va xizmatlar ro'yxati talab qilinadi" })
         }
 
-        const systemFlags = await getOrCreateSystemSettings()
+        const systemFlags = await getOrCreateSystemSettings(req.branchId)
         if (systemFlags.paymentRequireZalForServiceProvision) {
           const depRaw = departmentId != null ? String(departmentId).trim() : ""
           if (!depRaw || !mongoose.Types.ObjectId.isValid(depRaw)) {
             return res.status(400).json({ error: "Zal tanlash majburiy" })
           }
-          const dep = await PaymentDepartment.findById(depRaw).lean()
+          const dep = await PaymentDepartment.findOne({ _id: depRaw, branchId: req.branchId }).lean()
+          if (!dep) {
+            return res.status(400).json({ error: "Tanlangan zal topilmadi" })
+          }
+          departmentId = depRaw
+        }
+
+        if (departmentId) {
+          const depRaw = String(departmentId).trim()
+          if (!mongoose.Types.ObjectId.isValid(depRaw)) {
+            return res.status(400).json({ error: "Zal noto'g'ri" })
+          }
+          const dep = await PaymentDepartment.exists({ _id: depRaw, branchId: req.branchId })
           if (!dep) {
             return res.status(400).json({ error: "Tanlangan zal topilmadi" })
           }
@@ -1050,7 +1078,7 @@ module.exports = (nazorat, vakolat) => {
         const serviceIds = normalizedItems
           .filter((item) => item.serviceId !== CUSTOM_PRICED_SERVICE_ID)
           .map((item) => item.serviceId)
-        const services = await PaymentService.find({ _id: { $in: serviceIds }, isActive: true }).lean()
+        const services = await PaymentService.find({ branchId: req.branchId, _id: { $in: serviceIds }, isActive: true }).lean()
         const serviceMap = new Map(services.map((s) => [String(s._id), s]))
 
         const provisionItems = []
@@ -1091,17 +1119,17 @@ module.exports = (nazorat, vakolat) => {
         if (totalAmount <= 0) {
           return res.status(400).json({ error: "Xizmatlar umumiy summasi 0 dan katta bo'lishi kerak" })
         }
-        const memberNameSnapshot = await resolveMemberNameByUserNo(userNo)
+        const memberNameSnapshot = await resolveMemberNameByUserNo(userNo, req.branchId)
 
         let account
         let provision
         await runWithOptionalTransaction(async (session) => {
-          let accountQuery = PaymentAccount.findOne({ userNo })
+          let accountQuery = PaymentAccount.findOne({ branchId: req.branchId, userNo })
           if (session) accountQuery = accountQuery.session(session)
           account = await accountQuery
           if (!account) {
             account = await PaymentAccount.create(
-              [{ userNo, balance: 0, status: "active", meta: {} }],
+              [{ branchId: req.branchId, userNo, balance: 0, status: "active", meta: {} }],
               session ? { session } : {},
             ).then((list) => list[0])
           }
@@ -1117,6 +1145,7 @@ module.exports = (nazorat, vakolat) => {
           const [createdProvision] = await PaymentServiceProvision.create(
             [
               {
+                branchId: req.branchId,
                 userNo,
                 departmentId,
                 items: provisionItems,
@@ -1137,6 +1166,7 @@ module.exports = (nazorat, vakolat) => {
             const balanceAfter = balanceBefore - itemAmount
             runningBalance = balanceAfter
             return {
+              branchId: req.branchId,
               userNo,
               type: "spend",
               amount: itemAmount,
@@ -1172,8 +1202,8 @@ module.exports = (nazorat, vakolat) => {
 
   router.post(
     "/service-provisions/:id/cancel",
-    verifyToken,
     checkPermissions(["payment_cancel_provided_service"]),
+    requireBranch,
     async (req, res) => {
       try {
         const reason = String(req.body.reason || "").trim()
@@ -1185,7 +1215,7 @@ module.exports = (nazorat, vakolat) => {
         let updatedProvision
         let account
         await runWithOptionalTransaction(async (session) => {
-          let provisionQuery = PaymentServiceProvision.findById(provisionId)
+          let provisionQuery = PaymentServiceProvision.findOne({ _id: provisionId, branchId: req.branchId })
           if (session) provisionQuery = provisionQuery.session(session)
           const provision = await provisionQuery
           if (!provision) {
@@ -1203,18 +1233,19 @@ module.exports = (nazorat, vakolat) => {
           }
 
           account = await PaymentAccount.findOneAndUpdate(
-            { userNo: provision.userNo },
+            { branchId: req.branchId, userNo: provision.userNo },
             { $inc: { balance: Number(provision.totalAmount || 0) }, $setOnInsert: { status: "active", meta: {} } },
             { new: true, upsert: true, ...(session ? { session } : {}) },
           )
           const refundAmount = Number(provision.totalAmount || 0)
           const balanceAfter = Number(account?.balance || 0)
           const balanceBefore = balanceAfter - refundAmount
-          const memberNameSnapshot = await resolveMemberNameByUserNo(provision.userNo)
+          const memberNameSnapshot = await resolveMemberNameByUserNo(provision.userNo, req.branchId)
 
           const [refundTx] = await PaymentTransaction.create(
             [
               {
+                branchId: req.branchId,
                 userNo: provision.userNo,
                 type: "adjustment",
                 amount: refundAmount,
@@ -1257,11 +1288,11 @@ module.exports = (nazorat, vakolat) => {
 
   router.get(
     "/services",
-    verifyToken,
     checkAnyPermissions(["payment_provide_service", "payment_manage_services"]),
+    requireBranch,
     async (req, res) => {
       try {
-        const items = await PaymentService.find().sort({ createdAt: -1 }).lean()
+        const items = await PaymentService.find({ branchId: req.branchId }).sort({ createdAt: -1 }).lean()
         res.json(items)
       } catch (error) {
         res.status(500).json({ error: "Xizmatlarni yuklashda xatolik" })
@@ -1269,22 +1300,32 @@ module.exports = (nazorat, vakolat) => {
     },
   )
 
-  router.post("/services", verifyToken, checkPermissions(["payment_manage_services"]), async (req, res) => {
+  router.post("/services", checkPermissions(["payment_manage_services"]), requireBranch, async (req, res) => {
     try {
       const { name, code = "", price = 0, isActive = true } = req.body || {}
       if (!String(name || "").trim()) {
         return res.status(400).json({ error: "Xizmat nomi talab qilinadi" })
       }
-      const created = await PaymentService.create({ name: String(name).trim(), code, price: Number(price) || 0, isActive })
+      const created = await PaymentService.create({
+        branchId: req.branchId,
+        name: String(name).trim(),
+        code,
+        price: Number(price) || 0,
+        isActive,
+      })
       res.status(201).json(created)
     } catch (error) {
       res.status(500).json({ error: "Xizmat yaratishda xatolik" })
     }
   })
 
-  router.put("/services/:id", verifyToken, checkPermissions(["payment_manage_services"]), async (req, res) => {
+  router.put("/services/:id", checkPermissions(["payment_manage_services"]), requireBranch, async (req, res) => {
     try {
-      const updated = await PaymentService.findByIdAndUpdate(req.params.id, req.body, { new: true })
+      const updated = await PaymentService.findOneAndUpdate(
+        { _id: req.params.id, branchId: req.branchId },
+        { ...req.body, branchId: req.branchId },
+        { new: true },
+      )
       if (!updated) return res.status(404).json({ error: "Xizmat topilmadi" })
       res.json(updated)
     } catch (error) {
@@ -1292,9 +1333,9 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
-  router.delete("/services/:id", verifyToken, checkPermissions(["payment_manage_services"]), async (req, res) => {
+  router.delete("/services/:id", checkPermissions(["payment_manage_services"]), requireBranch, async (req, res) => {
     try {
-      const deleted = await PaymentService.findByIdAndDelete(req.params.id)
+      const deleted = await PaymentService.findOneAndDelete({ _id: req.params.id, branchId: req.branchId })
       if (!deleted) return res.status(404).json({ error: "Xizmat topilmadi" })
       res.json({ message: "Xizmat o'chirildi" })
     } catch (error) {
@@ -1304,11 +1345,11 @@ module.exports = (nazorat, vakolat) => {
 
   router.get(
     "/departments",
-    verifyToken,
     checkAnyPermissions(["payment_provide_service", "payment_manage_departments"]),
+    requireBranch,
     async (req, res) => {
       try {
-        const items = await PaymentDepartment.find().sort({ createdAt: -1 }).lean()
+        const items = await PaymentDepartment.find({ branchId: req.branchId }).sort({ createdAt: -1 }).lean()
         res.json(items)
       } catch (error) {
         res.status(500).json({ error: "Bo'limlarni yuklashda xatolik" })
@@ -1316,22 +1357,26 @@ module.exports = (nazorat, vakolat) => {
     },
   )
 
-  router.post("/departments", verifyToken, checkPermissions(["payment_manage_departments"]), async (req, res) => {
+  router.post("/departments", checkPermissions(["payment_manage_departments"]), requireBranch, async (req, res) => {
     try {
       const { name, code = "", isActive = true } = req.body || {}
       if (!String(name || "").trim()) {
         return res.status(400).json({ error: "Bo'lim nomi talab qilinadi" })
       }
-      const created = await PaymentDepartment.create({ name: String(name).trim(), code, isActive })
+      const created = await PaymentDepartment.create({ branchId: req.branchId, name: String(name).trim(), code, isActive })
       res.status(201).json(created)
     } catch (error) {
       res.status(500).json({ error: "Bo'lim yaratishda xatolik" })
     }
   })
 
-  router.put("/departments/:id", verifyToken, checkPermissions(["payment_manage_departments"]), async (req, res) => {
+  router.put("/departments/:id", checkPermissions(["payment_manage_departments"]), requireBranch, async (req, res) => {
     try {
-      const updated = await PaymentDepartment.findByIdAndUpdate(req.params.id, req.body, { new: true })
+      const updated = await PaymentDepartment.findOneAndUpdate(
+        { _id: req.params.id, branchId: req.branchId },
+        { ...req.body, branchId: req.branchId },
+        { new: true },
+      )
       if (!updated) return res.status(404).json({ error: "Bo'lim topilmadi" })
       res.json(updated)
     } catch (error) {
@@ -1339,20 +1384,20 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
-  router.delete("/departments/:id", verifyToken, checkPermissions(["payment_manage_departments"]), async (req, res) => {
+  router.delete("/departments/:id", checkPermissions(["payment_manage_departments"]), requireBranch, async (req, res) => {
     try {
-      const deleted = await PaymentDepartment.findByIdAndDelete(req.params.id)
+      const deleted = await PaymentDepartment.findOneAndDelete({ _id: req.params.id, branchId: req.branchId })
       if (!deleted) return res.status(404).json({ error: "Bo'lim topilmadi" })
-      await UserDepartment.deleteMany({ departmentId: req.params.id })
+      await UserDepartment.deleteMany({ branchId: req.branchId, departmentId: req.params.id })
       res.json({ message: "Bo'lim o'chirildi" })
     } catch (error) {
       res.status(500).json({ error: "Bo'limni o'chirishda xatolik" })
     }
   })
 
-  router.get("/user-departments", verifyToken, checkPermissions(["payment_manage_user_departments"]), async (req, res) => {
+  router.get("/user-departments", checkPermissions(["payment_manage_user_departments"]), requireBranch, async (req, res) => {
     try {
-      const filter = {}
+      const filter = { branchId: req.branchId }
       if (req.query.expertId) filter.expertId = String(req.query.expertId).trim()
 
       const items = await UserDepartment.find(filter)
@@ -1367,10 +1412,10 @@ module.exports = (nazorat, vakolat) => {
     }
   })
 
-  router.get("/experts", verifyToken, checkPermissions(["payment_manage_user_departments"]), async (req, res) => {
+  router.get("/experts", checkPermissions(["payment_manage_user_departments"]), requireBranch, async (req, res) => {
     try {
       const experts = await User.find(
-        { level: "expert" },
+        { level: "expert", branchIds: req.branchId },
         "nickname firstname lastname position isActive staffPosition",
       )
         .populate("staffPosition", "name _id")
@@ -1384,8 +1429,8 @@ module.exports = (nazorat, vakolat) => {
 
   router.post(
     "/user-departments",
-    verifyToken,
     checkPermissions(["payment_manage_user_departments"]),
+    requireBranch,
     async (req, res) => {
       try {
         const expertId = String(req.body.expertId || "").trim()
@@ -1394,9 +1439,17 @@ module.exports = (nazorat, vakolat) => {
           return res.status(400).json({ error: "expertId va departmentId talab qilinadi" })
         }
 
+        if (!mongoose.Types.ObjectId.isValid(departmentId)) {
+          return res.status(400).json({ error: "departmentId noto'g'ri" })
+        }
+        const departmentExists = await PaymentDepartment.exists({ _id: departmentId, branchId: req.branchId })
+        if (!departmentExists) {
+          return res.status(404).json({ error: "Bo'lim topilmadi" })
+        }
+
         const updated = await UserDepartment.findOneAndUpdate(
-          { expertId, departmentId },
-          { $set: { expertId, departmentId, isActive: req.body.isActive !== false } },
+          { branchId: req.branchId, expertId, departmentId },
+          { $set: { branchId: req.branchId, expertId, departmentId, isActive: req.body.isActive !== false } },
           { upsert: true, new: true },
         )
           .populate("departmentId", "name code isActive")
@@ -1410,8 +1463,8 @@ module.exports = (nazorat, vakolat) => {
 
   router.delete(
     "/user-departments",
-    verifyToken,
     checkPermissions(["payment_manage_user_departments"]),
+    requireBranch,
     async (req, res) => {
       try {
         const expertId = String(req.body.expertId || "").trim()
@@ -1419,7 +1472,7 @@ module.exports = (nazorat, vakolat) => {
         if (!expertId || !departmentId) {
           return res.status(400).json({ error: "expertId va departmentId talab qilinadi" })
         }
-        await UserDepartment.deleteOne({ expertId, departmentId })
+        await UserDepartment.deleteOne({ branchId: req.branchId, expertId, departmentId })
         res.json({ message: "Bo'lim biriktirmasi o'chirildi" })
       } catch (error) {
         res.status(500).json({ error: "Biriktirmani o'chirishda xatolik" })

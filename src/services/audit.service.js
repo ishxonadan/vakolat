@@ -1,6 +1,19 @@
 const jwt = require("jsonwebtoken")
 
+const { getRequestBranchId, toObjectId } = require("../utils/branchContext")
+
 const JWT_SECRET = process.env.JWT_SECRET || "secret_key"
+
+/** Active branch for audit rows: req.branchId, JWT/user activeBranchId, or X-Branch-Id header. */
+const resolveAuditBranchId = (req, actor) => {
+  return (
+    toObjectId(req?.branchId) ||
+    toObjectId(actor?.activeBranchId) ||
+    toObjectId(req?.user?.activeBranchId) ||
+    getRequestBranchId(req) ||
+    null
+  )
+}
 
 const getAuditModel = (req) => {
   return req.app.locals.AuditLog
@@ -179,7 +192,9 @@ const attachApiAudit = (req, res, next) => {
         }
       }
 
+      const auditBranchId = resolveAuditBranchId(req, actor)
       const payload = {
+        ...(auditBranchId ? { branchId: auditBranchId } : {}),
         user: actor.id || actor._id,
         level: actor.level,
         action,
@@ -218,7 +233,9 @@ const logExplicitAction = async (req, userOverride, { action, entityType, entity
     const AuditLog = getAuditModel(req)
     if (!AuditLog) return
 
+    const auditBranchId = resolveAuditBranchId(req, actor)
     await AuditLog.create({
+      ...(auditBranchId ? { branchId: auditBranchId } : {}),
       user: actor.id || actor._id,
       level: actor.level,
       action,

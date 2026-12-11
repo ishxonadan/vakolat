@@ -1,6 +1,12 @@
 const jwt = require("jsonwebtoken")
 const JWT_SECRET = process.env.JWT_SECRET || "secret_key"
 const { collectPermissionNamesFromPopulatedUser } = require("../utils/userPermissionNames")
+const {
+  getRequestBranchId,
+  toObjectId,
+  userCanAccessBranch,
+  branchIdsFromUserDoc,
+} = require("../utils/branchContext")
 
 // Middleware to verify JWT token
 const verifyToken = (req, res, next) => {
@@ -12,10 +18,70 @@ const verifyToken = (req, res, next) => {
   try {
     const decoded = jwt.verify(token, JWT_SECRET)
     req.user = decoded
+    const branchId = getRequestBranchId(req)
+    if (branchId) {
+      req.branchId = branchId
+      req.user.activeBranchId = String(branchId)
+    }
     next()
   } catch (error) {
     return res.status(401).json({ error: "Invalid or expired token" })
   }
+}
+
+/**
+ * Requires an active branch on the request (JWT or X-Branch-Id).
+ * rais may use any active branch; others must have it in branchIds.
+ * Call after verifyToken (or wrap routes that already use checkPermissions which verifies).
+ */
+const requireBranch = async (req, res, next) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: "No token provided" })
+    }
+
+    let branchId = getRequestBranchId(req)
+    if (!branchId) {
+      return res.status(400).json({ error: "Filial tanlanmagan", code: "BRANCH_REQUIRED" })
+    }
+
+    const Branch = req.app.locals.Branch
+    const User = req.app.locals.User
+    if (!Branch || !User) {
+      return res.status(500).json({ error: "Branch model not available" })
+    }
+
+    const branch = await Branch.findById(branchId).lean()
+    if (!branch || branch.isActive === false) {
+      return res.status(403).json({ error: "Filial topilmadi yoki faol emas" })
+    }
+
+    if (req.user.level !== "rais") {
+      const user = await User.findById(req.user.id).select("level branchIds").lean()
+      if (!user) {
+        return res.status(404).json({ error: "User not found" })
+      }
+      if (!userCanAccessBranch(user, branchId)) {
+        return res.status(403).json({ error: "Bu filialga ruxsat yo'q" })
+      }
+    }
+
+    req.branchId = branchId
+    req.branch = branch
+    req.user.activeBranchId = String(branchId)
+    next()
+  } catch (error) {
+    console.error("requireBranch error:", error)
+    res.status(500).json({ error: "Filial tekshiruvida xatolik" })
+  }
+}
+
+/** verifyToken then requireBranch */
+const verifyTokenWithBranch = (req, res, next) => {
+  verifyToken(req, res, (err) => {
+    if (err) return next(err)
+    return requireBranch(req, res, next)
+  })
 }
 
 // Middleware to check user level hierarchy
@@ -145,4 +211,13 @@ const checkAnyPermissions = (anyOfPermissions) => {
   }
 }
 
-module.exports = { verifyToken, checkUserLevel, checkPermissions, checkAnyPermissions }
+module.exports = {
+  verifyToken,
+  requireBranch,
+  verifyTokenWithBranch,
+  checkUserLevel,
+  checkPermissions,
+  checkAnyPermissions,
+  toObjectId,
+  branchIdsFromUserDoc,
+}

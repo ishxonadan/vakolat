@@ -6,6 +6,7 @@ const auditLogSchema = new mongoose.Schema({
   action: { type: String, required: true },
   entityType: { type: String },
   entityId: { type: String },
+  branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
   meta: { type: Object },
   ip: { type: String },
   userAgent: { type: String },

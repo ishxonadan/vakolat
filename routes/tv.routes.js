@@ -2,6 +2,8 @@ const express = require("express")
 const router = express.Router()
 const axios = require("axios")
 const https = require ("https");
+const { verifyToken, requireBranch } = require("../src/middleware/auth.middleware")
+const { toObjectId } = require("../src/utils/branchContext")
 
 const agent = new https.Agent({
   rejectUnauthorized: false,
@@ -17,6 +19,46 @@ function localDateString(date = new Date()) {
 module.exports = (nazorat, vakolat) => {
   const Tickets = nazorat.model("Ticket")
   const LibraryUsers = nazorat.model("LibraryUser")
+  const Branch = vakolat.model("Branch")
+
+  /**
+   * TV display is a public screen (no login). Branch is resolved from:
+   * 1) Bearer token + X-Branch-Id / activeBranchId (full requireBranch checks)
+   * 2) ?branchId= or X-Branch-Id header for kiosk URLs (must be an active branch)
+   * 3) the only active branch, when exactly one exists
+   */
+  const resolveTvBranch = async (req, res, next) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        return verifyToken(req, res, (err) => {
+          if (err) return next(err)
+          return requireBranch(req, res, next)
+        })
+      }
+
+      const explicit = toObjectId(req.query.branchId || req.headers["x-branch-id"])
+      if (explicit) {
+        const branch = await Branch.findById(explicit).lean()
+        if (!branch || branch.isActive === false) {
+          return res.status(403).json({ error: "Filial topilmadi yoki faol emas" })
+        }
+        req.branchId = explicit
+        req.branch = branch
+        return next()
+      }
+
+      const active = await Branch.find({ isActive: { $ne: false } }).select("_id").limit(2).lean()
+      if (active.length === 1) {
+        req.branchId = active[0]._id
+        return next()
+      }
+      return res.status(400).json({ error: "Filial tanlanmagan", code: "BRANCH_REQUIRED" })
+    } catch (error) {
+      console.error("resolveTvBranch error:", error)
+      return res.status(500).json({ error: "Filial tekshiruvida xatolik" })
+    }
+  }
 
   // Define the Tashrif (Visitor) model for the tashrif collection
   const Tashrif = nazorat.model(
@@ -24,6 +66,7 @@ module.exports = (nazorat, vakolat) => {
     new nazorat.base.Schema(
       {
         id: String,
+        branchId: { type: nazorat.base.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
         date: String, // Format: "2024-04-30"
         keldi: String, // Format: "12:28:49"
         ketdi: String, // Format: "13:44:16" or null/empty
@@ -33,7 +76,7 @@ module.exports = (nazorat, vakolat) => {
   )
 
   // Get TV display statistics - NO AUTHENTICATION REQUIRED
-  router.get("/stats", async (req, res) => {
+  router.get("/stats", resolveTvBranch, async (req, res) => {
     try {
       const today = new Date()
       const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate())
@@ -47,6 +90,7 @@ module.exports = (nazorat, vakolat) => {
       let todayVisitors = 0
       try {
         todayVisitors = await Tashrif.countDocuments({
+          branchId: req.branchId,
           date: todayDateString,
         })
         console.log(`✅ Found ${todayVisitors} visitor records in tashrif collection for ${todayDateString}`)
@@ -55,6 +99,7 @@ module.exports = (nazorat, vakolat) => {
 
         // FALLBACK: Use ticket-based counting
         const todayTickets = await Tickets.find({
+          branchId: req.branchId,
           createdAt: {
             $gte: startOfDay,
             $lt: endOfDay,
@@ -71,6 +116,7 @@ module.exports = (nazorat, vakolat) => {
       try {
         // Count visitors who entered today but ketdi is specifically null (not empty string)
         currentUsers = await Tashrif.countDocuments({
+          branchId: req.branchId,
           date: todayDateString,
           keldi: { $exists: true, $ne: null, $ne: "" },
           ketdi: null, // FIXED: Only count where ketdi is specifically null
@@ -189,6 +235,7 @@ const response = await axios({
 
       // Get total one-time tickets issued today
       const todayTickets = await Tickets.find({
+        branchId: req.branchId,
         createdAt: {
           $gte: startOfDay,
           $lt: endOfDay,
@@ -325,31 +372,34 @@ const response = await axios({
   })
 
   // 🆕 Debug endpoint to check tashrif collection data
-  router.get("/debug/tashrif", async (req, res) => {
+  router.get("/debug/tashrif", resolveTvBranch, async (req, res) => {
     try {
       const today = new Date()
       const todayDateString = localDateString(today)
 
       // Get total records in tashrif collection
-      const totalRecords = await Tashrif.countDocuments({})
+      const totalRecords = await Tashrif.countDocuments({ branchId: req.branchId })
 
       // Get today's records
       const todayRecords = await Tashrif.countDocuments({
+        branchId: req.branchId,
         date: todayDateString,
       })
 
       // Get current users (ketdi is null) - FIXED
       const currentUsers = await Tashrif.countDocuments({
+        branchId: req.branchId,
         date: todayDateString,
         keldi: { $exists: true, $ne: null, $ne: "" },
         ketdi: null, // FIXED: Only count where ketdi is specifically null
       })
 
       // Get sample records
-      const sampleRecords = await Tashrif.find({}).limit(5).sort({ _id: -1 })
+      const sampleRecords = await Tashrif.find({ branchId: req.branchId }).limit(5).sort({ _id: -1 })
 
       // Get today's sample records
       const todaySampleRecords = await Tashrif.find({
+        branchId: req.branchId,
         date: todayDateString,
       })
         .limit(5)
@@ -372,13 +422,14 @@ const response = await axios({
   })
 
   // 🆕 Get detailed visitor breakdown
-  router.get("/debug/visitor-breakdown", async (req, res) => {
+  router.get("/debug/visitor-breakdown", resolveTvBranch, async (req, res) => {
     try {
       const today = new Date()
       const todayDateString = localDateString(today)
 
       // Get all today's records with details
       const todayVisitors = await Tashrif.find({
+        branchId: req.branchId,
         date: todayDateString,
       }).sort({ keldi: 1 })
 

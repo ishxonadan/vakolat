@@ -8,6 +8,7 @@ const {
   normalizePermissionGroupIds,
   mergeLegacyPermissionGroups,
 } = require("../src/utils/userPermissionNames")
+const { toObjectId } = require("../src/utils/branchContext")
 
 module.exports = (vakolat, JWT_SECRET) => {
   const User = vakolat.model("User")
@@ -18,12 +19,13 @@ module.exports = (vakolat, JWT_SECRET) => {
     try {
       const expertList = await User.find(
         { level: "expert" },
-        "nickname firstname lastname position language isActive permissionGroup permissionGroups staffDepartment staffPosition",
+        "nickname firstname lastname position language isActive permissionGroup permissionGroups staffDepartment staffPosition branchIds preferredBranchId skipBranchPrompt",
       )
         .populate("permissionGroup", "name _id isActive")
         .populate("permissionGroups", "name _id isActive")
         .populate("staffDepartment", "name _id isActive")
         .populate("staffPosition", "name _id isActive sortOrder")
+        .populate("branchIds", "name code city memberIdPrefix isActive")
         .lean()
       expertList.forEach((e) => mergeLegacyPermissionGroups(e))
       res.json(expertList)
@@ -48,6 +50,7 @@ module.exports = (vakolat, JWT_SECRET) => {
         .populate("permissionGroups", "name _id isActive")
         .populate("staffDepartment", "name _id isActive")
         .populate("staffPosition", "name _id isActive sortOrder")
+        .populate("branchIds", "name code city memberIdPrefix isActive")
         .lean()
 
       if (!expert) {
@@ -82,6 +85,7 @@ module.exports = (vakolat, JWT_SECRET) => {
         permissionGroups,
         staffDepartment,
         staffPosition,
+        branchIds,
         isActive,
       } = req.body
 
@@ -127,6 +131,11 @@ module.exports = (vakolat, JWT_SECRET) => {
         expert.position = position || ""
       }
       if (isActive !== undefined) expert.isActive = isActive !== false
+      if (branchIds !== undefined) {
+        expert.branchIds = (Array.isArray(branchIds) ? branchIds : [])
+          .map((id) => toObjectId(id))
+          .filter(Boolean)
+      }
 
       // Update password if provided
       if (password) {
@@ -161,6 +170,9 @@ module.exports = (vakolat, JWT_SECRET) => {
       }
 
       // Generate token for the expert
+      const activeBranchId =
+        req.user.activeBranchId ||
+        (expert.branchIds && expert.branchIds[0] ? String(expert.branchIds[0]) : null)
       const token = jwt.sign(
         {
           id: expert._id,
@@ -169,6 +181,7 @@ module.exports = (vakolat, JWT_SECRET) => {
           firstname: expert.firstname,
           lastname: expert.lastname,
           impersonatedBy: req.user.id, // Add this to track who is impersonating
+          ...(activeBranchId ? { activeBranchId } : {}),
         },
         JWT_SECRET,
         { expiresIn: "1h" },
@@ -182,6 +195,7 @@ module.exports = (vakolat, JWT_SECRET) => {
           firstname: expert.firstname,
           lastname: expert.lastname,
           level: expert.level,
+          activeBranchId,
         },
       })
     } catch (error) {

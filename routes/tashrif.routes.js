@@ -3,7 +3,7 @@ const axios = require("axios")
 const https = require("https")
 const cheerio = require("cheerio")
 const ExcelJS = require("exceljs")
-const { verifyToken } = require("../src/middleware/auth.middleware")
+const { verifyToken, requireBranch } = require("../src/middleware/auth.middleware")
 const { positionName } = require("../src/data/member-categories.defaults")
 
 const httpsAgent = new https.Agent({ rejectUnauthorized: false })
@@ -109,14 +109,14 @@ function timeStamp(date) {
   return date.toTimeString().split(" ")[0]
 }
 
-async function logVisitor(db, id) {
+async function logVisitor(db, id, branchId) {
   const currentDate = new Date()
   const date = dateStamp(currentDate)
   const currentTime = timeStamp(currentDate)
   const tashrif = db.collection("tashrif")
-  const existingLog = await tashrif.findOne({ id, date })
+  const existingLog = await tashrif.findOne({ branchId, id, date })
   if (!existingLog) {
-    await tashrif.insertOne({ id, date, keldi: currentTime, ketdi: null, count: 1 })
+    await tashrif.insertOne({ branchId, id, date, keldi: currentTime, ketdi: null, count: 1 })
     return "ok"
   }
 
@@ -132,33 +132,33 @@ async function logVisitor(db, id) {
   return "ok"
 }
 
-async function statVisitor(db, id, user) {
+async function statVisitor(db, id, user, branchId) {
   const currentDate = new Date()
   const date = dateStamp(currentDate)
   const currentTime = timeStamp(currentDate)
   const stat = db.collection("stat")
-  const existingLog = await stat.findOne({ id, date, xodim: user })
+  const existingLog = await stat.findOne({ branchId, id, date, xodim: user })
   if (existingLog?.soat) {
     const lastVisit = new Date(`${date}T${existingLog.soat}`)
     if (currentDate - lastVisit <= 3600000) return
   } else if (existingLog) {
     return
   }
-  await stat.insertOne({ id, date, soat: currentTime, xodim: user })
+  await stat.insertOne({ branchId, id, date, soat: currentTime, xodim: user })
 }
 
 module.exports = (nazoratConnection) => {
   const router = express.Router()
 
-  const recordVisit = async (place, id, user) => {
+  const recordVisit = async (place, id, user, branchId) => {
     const db = nazoratConnection?.db
     if (!db) return "ok"
-    if (place === "darvoza") return logVisitor(db, id)
-    await statVisitor(db, id, user)
+    if (place === "darvoza") return logVisitor(db, id, branchId)
+    await statVisitor(db, id, user, branchId)
     return "ok"
   }
 
-  router.post("/lookup", verifyToken, async (req, res) => {
+  router.post("/lookup", verifyToken, requireBranch, async (req, res) => {
     const code = String(req.body?.code || "").trim().toUpperCase()
     const id = String(req.body?.id ?? "").trim()
     if (!CODES.has(code) || !/^\d{1,10}$/.test(id)) {
@@ -169,7 +169,7 @@ module.exports = (nazoratConnection) => {
     const place = req.body?.place === "darvoza" ? "darvoza" : "oddiy"
     let visitStatus = "ok"
     try {
-      visitStatus = await recordVisit(place, title, String(req.user?.nickname || ""))
+      visitStatus = await recordVisit(place, title, String(req.user?.nickname || ""), req.branchId)
     } catch (error) {
       console.error("Tashrif visit log failed:", error.message)
     }
@@ -206,7 +206,7 @@ module.exports = (nazoratConnection) => {
     }
   })
 
-  router.post("/excel", verifyToken, async (req, res) => {
+  router.post("/excel", verifyToken, requireBranch, async (req, res) => {
     const rows = Array.isArray(req.body?.data) ? req.body.data.slice(0, 500) : null
     if (!rows) {
       return res.status(400).json({ error: "Ro'yxat topilmadi" })

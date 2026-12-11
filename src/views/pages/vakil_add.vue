@@ -20,18 +20,24 @@ const permissionGroupCatalog = ref([]);
 const staffDepartments = ref([]);
 const selectedStaffDepartment = ref(null);
 const isActive = ref(true);
+const branchCatalog = ref([]);
+const selectedBranchIds = ref([]);
 
 // Load permission groups on mount
 onMounted(async () => {
   try {
-    const [groupsData, deptData, posData] = await Promise.all([
+    const [groupsData, deptData, posData, branchesData] = await Promise.all([
       apiService.get('/admin/permission-groups'),
       apiService.get('/staff-departments'),
       apiService.get('/staff-positions'),
+      apiService.get('/branches'),
     ]);
     permissionGroupCatalog.value = groupsData.filter((group) => group.isActive);
     staffDepartments.value = Array.isArray(deptData) ? deptData : [];
     staffPositions.value = Array.isArray(posData) ? posData : [];
+    branchCatalog.value = Array.isArray(branchesData)
+      ? branchesData.filter((b) => b.isActive !== false)
+      : [];
   } catch (error) {
     console.error('Error loading permission groups:', error);
   }
@@ -60,6 +66,7 @@ async function saveData() {
     permissionGroups: selectedPermissionGroupIds.value || [],
     staffDepartment: selectedStaffDepartment.value || null,
     staffPosition: selectedStaffPosition.value || null,
+    branchIds: selectedBranchIds.value || [],
     isActive: isActive.value
   };
   
@@ -189,6 +196,25 @@ async function saveData() {
             :max-selected-labels="3"
           />
           <p class="text-xs text-gray-500 mt-1">Bir nechta tanlansa, barcha guruhlardagi huquqlar birlashadi (takroriy huquqlar bitta hisoblanadi).</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col md:flex-row gap-4 mb-4">
+        <div class="w-full">
+          <label for="branchIds" class="block text-sm font-medium text-gray-700 mb-1">Filiallar</label>
+          <MultiSelect
+            id="branchIds"
+            v-model="selectedBranchIds"
+            :options="branchCatalog"
+            option-label="name"
+            option-value="_id"
+            placeholder="Bir yoki bir nechta filial"
+            filter
+            display="chip"
+            class="w-full"
+            :max-selected-labels="3"
+          />
+          <p class="text-xs text-gray-500 mt-1">Xodim faqat tanlangan filial kabinetlariga kira oladi.</p>
         </div>
       </div>
 

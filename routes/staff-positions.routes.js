@@ -1,6 +1,6 @@
 const express = require("express")
 const mongoose = require("mongoose")
-const { verifyToken, checkUserLevel } = require("../src/middleware/auth.middleware")
+const { verifyToken, checkUserLevel, requireBranch } = require("../src/middleware/auth.middleware")
 
 module.exports = (vakolat) => {
   const router = express.Router()
@@ -8,10 +8,10 @@ module.exports = (vakolat) => {
   const User = vakolat.model("User")
 
   /** Ro‘yxat: faol lavozimlar (dropdown); admin ?includeInactive=true */
-  router.get("/", verifyToken, async (req, res) => {
+  router.get("/", verifyToken, requireBranch, async (req, res) => {
     try {
       const includeInactive = String(req.query.includeInactive || "") === "true"
-      const q = includeInactive ? {} : { isActive: true }
+      const q = includeInactive ? { branchId: req.branchId } : { branchId: req.branchId, isActive: true }
       const rows = await StaffPosition.find(q).sort({ sortOrder: 1, name: 1 }).lean()
       res.json(rows)
     } catch (e) {
@@ -21,7 +21,7 @@ module.exports = (vakolat) => {
   })
 
   /** Tartibni bir so‘rovda yangilash (drag-and-drop) */
-  router.put("/reorder", checkUserLevel("admin"), async (req, res) => {
+  router.put("/reorder", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const orderedIds = req.body.orderedIds
       if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
@@ -33,22 +33,22 @@ module.exports = (vakolat) => {
       if (validIds.length !== orderedIds.length || new Set(validIds).size !== validIds.length) {
         return res.status(400).json({ error: "orderedIds noto‘g‘ri yoki takroriy" })
       }
-      const total = await StaffPosition.countDocuments({})
+      const total = await StaffPosition.countDocuments({ branchId: req.branchId })
       if (validIds.length !== total) {
         return res.status(400).json({ error: "Barcha lavozimlar tartibda ko‘rsatilishi kerak" })
       }
-      const found = await StaffPosition.countDocuments({ _id: { $in: validIds } })
+      const found = await StaffPosition.countDocuments({ branchId: req.branchId, _id: { $in: validIds } })
       if (found !== total) {
         return res.status(400).json({ error: "Ba’zi lavozimlar topilmadi" })
       }
       const ops = validIds.map((id, i) => ({
         updateOne: {
-          filter: { _id: id },
+          filter: { _id: id, branchId: req.branchId },
           update: { $set: { sortOrder: i + 1 } },
         },
       }))
       await StaffPosition.bulkWrite(ops)
-      const rows = await StaffPosition.find({}).sort({ sortOrder: 1, name: 1 }).lean()
+      const rows = await StaffPosition.find({ branchId: req.branchId }).sort({ sortOrder: 1, name: 1 }).lean()
       res.json(rows)
     } catch (e) {
       console.error("staff-positions reorder:", e)
@@ -56,7 +56,7 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.post("/", checkUserLevel("admin"), async (req, res) => {
+  router.post("/", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const name = String(req.body.name || "").trim()
       if (!name) {
@@ -64,10 +64,10 @@ module.exports = (vakolat) => {
       }
       let sortOrder = req.body.sortOrder
       if (typeof sortOrder !== "number" || Number.isNaN(sortOrder)) {
-        const max = await StaffPosition.findOne().sort({ sortOrder: -1 }).select("sortOrder").lean()
+        const max = await StaffPosition.findOne({ branchId: req.branchId }).sort({ sortOrder: -1 }).select("sortOrder").lean()
         sortOrder = max?.sortOrder != null ? max.sortOrder + 1 : 1
       }
-      const doc = await StaffPosition.create({ name, isActive: true, sortOrder })
+      const doc = await StaffPosition.create({ branchId: req.branchId, name, isActive: true, sortOrder })
       res.status(201).json(doc)
     } catch (e) {
       if (e?.code === 11000) {
@@ -78,13 +78,13 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.put("/:id", checkUserLevel("admin"), async (req, res) => {
+  router.put("/:id", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const id = req.params.id
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(400).json({ error: "Noto‘g‘ri id" })
       }
-      const doc = await StaffPosition.findById(id)
+      const doc = await StaffPosition.findOne({ _id: id, branchId: req.branchId })
       if (!doc) {
         return res.status(404).json({ error: "Topilmadi" })
       }
@@ -115,11 +115,15 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.delete("/:id", checkUserLevel("admin"), async (req, res) => {
+  router.delete("/:id", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const id = req.params.id
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(400).json({ error: "Noto‘g‘ri id" })
+      }
+      const position = await StaffPosition.findOne({ _id: id, branchId: req.branchId }).select("_id").lean()
+      if (!position) {
+        return res.status(404).json({ error: "Topilmadi" })
       }
       const n = await User.countDocuments({ staffPosition: id, level: "expert" })
       if (n > 0) {
@@ -127,7 +131,7 @@ module.exports = (vakolat) => {
           error: `Bu lavozimda ${n} ta xodim bor. Avval ularni boshqa lavozimga o‘tkazing yoki lavozimni o‘chirish o‘rniga nofaol qiling.`,
         })
       }
-      await StaffPosition.deleteOne({ _id: id })
+      await StaffPosition.deleteOne({ _id: id, branchId: req.branchId })
       res.json({ ok: true })
     } catch (e) {
       console.error("staff-positions delete:", e)

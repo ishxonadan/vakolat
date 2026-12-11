@@ -7,6 +7,8 @@ class AuthService {
     this.user = null
     this.token = null
     this.permissions = []
+    this.branches = []
+    this.activeBranch = null
     this.loadFromStorage()
   }
 
@@ -15,26 +17,20 @@ class AuthService {
     const user = localStorage.getItem("user")
     const permissions = localStorage.getItem("permissions")
 
-    console.log("🔍 Loading from storage:")
-    console.log("  - Token exists:", !!token)
-    console.log("  - User exists:", !!user)
-    console.log("  - Token value:", token ? token.substring(0, 20) + "..." : "null")
-    console.log("  - User value:", user)
+    this.branches = []
+    this.activeBranch = null
 
     if (token && user && token !== "null" && user !== "null") {
       try {
         this.token = token
         this.user = JSON.parse(user)
         this.permissions = permissions ? JSON.parse(permissions) : []
-        console.log("✅ Auth data loaded successfully")
-        console.log("  - User object:", this.user)
-        console.log("  - User level:", this.user?.level)
+        this.getAvailableBranches()
+        this.getActiveBranch()
       } catch (error) {
         console.error("❌ Error parsing stored auth data:", error)
         this.clearStorage()
       }
-    } else {
-      console.log("❌ No valid auth data in storage")
     }
   }
 
@@ -55,9 +51,84 @@ class AuthService {
     localStorage.removeItem("auth")
     localStorage.removeItem("isImpersonating")
     localStorage.removeItem("originalUser")
+    localStorage.removeItem("activeBranchId")
+    localStorage.removeItem("activeBranch")
+    localStorage.removeItem("availableBranches")
     this.user = null
     this.token = null
     this.permissions = []
+    this.branches = []
+    this.activeBranch = null
+  }
+
+  setActiveBranch(branch) {
+    if (!branch) {
+      localStorage.removeItem("activeBranchId")
+      localStorage.removeItem("activeBranch")
+      this.activeBranch = null
+      return
+    }
+    this.activeBranch = branch
+    localStorage.setItem("activeBranchId", String(branch.id || branch._id))
+    localStorage.setItem("activeBranch", JSON.stringify(branch))
+  }
+
+  setAvailableBranches(branches) {
+    this.branches = Array.isArray(branches) ? branches : []
+    localStorage.setItem("availableBranches", JSON.stringify(this.branches))
+  }
+
+  getActiveBranchId() {
+    return (
+      localStorage.getItem("activeBranchId") ||
+      this.user?.activeBranchId ||
+      this.activeBranch?.id ||
+      null
+    )
+  }
+
+  getActiveBranch() {
+    if (this.activeBranch) return this.activeBranch
+    const raw = localStorage.getItem("activeBranch")
+    if (!raw) return null
+    try {
+      this.activeBranch = JSON.parse(raw)
+      return this.activeBranch
+    } catch {
+      return null
+    }
+  }
+
+  getAvailableBranches() {
+    if (this.branches?.length) return this.branches
+    const raw = localStorage.getItem("availableBranches")
+    if (!raw) return []
+    try {
+      this.branches = JSON.parse(raw)
+      return this.branches
+    } catch {
+      return []
+    }
+  }
+
+  applyAuthPayload(data) {
+    if (data.token) {
+      this.setToken(data.token)
+    }
+    if (data.user) {
+      this.setUser({
+        ...data.user,
+        activeBranchId: data.activeBranch?.id || data.user.activeBranchId || null,
+      })
+    }
+    this.permissions = Array.isArray(data.permissions) ? data.permissions : []
+    localStorage.setItem("permissions", JSON.stringify(this.permissions))
+    if (Array.isArray(data.branches)) {
+      this.setAvailableBranches(data.branches)
+    }
+    if (data.activeBranch) {
+      this.setActiveBranch(data.activeBranch)
+    }
   }
 
   setToken(token) {
@@ -221,7 +292,7 @@ class AuthService {
     return false
   }
 
-  async login(email, password, rememberMe = false) {
+  async login(email, password, rememberMe = false, branchId = null) {
     console.log("🔐 Attempting login for:", email)
 
     try {
@@ -230,35 +301,98 @@ class AuthService {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ nickname: email, password, rememberMe: !!rememberMe }),
+        body: JSON.stringify({
+          nickname: email,
+          password,
+          rememberMe: !!rememberMe,
+          ...(branchId ? { branchId } : {}),
+        }),
       })
 
       const data = await response.json()
 
       if (!response.ok) {
         console.error("❌ Login failed:", data.error || data)
-        return { success: false, error: data.error || data || "Login failed" }
+        return {
+          success: false,
+          error: data.error || data || "Login failed",
+          branches: data.branches || [],
+        }
+      }
+
+      if (data.needsBranchPicker) {
+        this.setAvailableBranches(data.branches || [])
+        return {
+          success: true,
+          needsBranchPicker: true,
+          branches: data.branches || [],
+          user: data.user,
+          permissions: data.permissions || [],
+          rememberMe: !!rememberMe,
+          nickname: email,
+          password,
+        }
       }
 
       if (data.token && data.user) {
-        console.log("✅ Login successful, setting auth data")
-        this.setToken(data.token)
-        this.setUser(data.user)
-
-        // Always set permissions from server (array of permission names for menu/API)
-        this.permissions = Array.isArray(data.permissions) ? data.permissions : []
-        localStorage.setItem("permissions", JSON.stringify(this.permissions))
-
-        console.log("✅ Auth data stored successfully")
-        return { success: true, user: data.user }
-      } else {
-        console.error("❌ Invalid response format:", data)
-        return { success: false, error: "Invalid response format" }
+        this.applyAuthPayload(data)
+        return {
+          success: true,
+          user: data.user,
+          activeBranch: data.activeBranch || null,
+          branches: data.branches || [],
+        }
       }
+
+      console.error("❌ Invalid response format:", data)
+      return { success: false, error: "Invalid response format" }
     } catch (error) {
       console.error("❌ Login error:", error)
       return { success: false, error: error.message || "Network error" }
     }
+  }
+
+  async selectBranch({ nickname, password, rememberMe = false, branchId, skipBranchPrompt = false }) {
+    const headers = { "Content-Type": "application/json" }
+    const token = this.getToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+
+    const response = await fetch(`${API_BASE_URL}/api/auth/select-branch`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        nickname,
+        password,
+        rememberMe: !!rememberMe,
+        branchId,
+        skipBranchPrompt: !!skipBranchPrompt,
+      }),
+    })
+    const data = await response.json()
+    if (!response.ok) {
+      return { success: false, error: data.error || "Filial tanlanmadi", branches: data.branches || [] }
+    }
+    this.applyAuthPayload(data)
+    return { success: true, user: data.user, activeBranch: data.activeBranch }
+  }
+
+  async switchBranch(branchId) {
+    const token = this.getToken()
+    if (!token) return { success: false, error: "Not authenticated" }
+    const response = await fetch(`${API_BASE_URL}/api/auth/switch-branch`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ branchId }),
+    })
+    const data = await response.json()
+    if (!response.ok) {
+      return { success: false, error: data.error || "Filial almashtirilmadi" }
+    }
+    this.applyAuthPayload(data)
+    return { success: true, activeBranch: data.activeBranch }
   }
 
   async logout() {

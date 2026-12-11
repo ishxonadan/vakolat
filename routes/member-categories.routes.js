@@ -1,6 +1,6 @@
 const express = require("express")
 const mongoose = require("mongoose")
-const { verifyToken, checkUserLevel } = require("../src/middleware/auth.middleware")
+const { verifyToken, checkUserLevel, requireBranch } = require("../src/middleware/auth.middleware")
 const {
   normalizeCategoryCode,
   normalizeKafedra,
@@ -10,10 +10,10 @@ module.exports = (vakolat) => {
   const router = express.Router()
   const MemberCategory = vakolat.model("MemberCategory")
 
-  router.get("/", verifyToken, async (req, res) => {
+  router.get("/", verifyToken, requireBranch, async (req, res) => {
     try {
       const includeInactive = String(req.query.includeInactive || "") === "true"
-      const q = includeInactive ? {} : { isActive: true }
+      const q = includeInactive ? { branchId: req.branchId } : { branchId: req.branchId, isActive: true }
       const rows = await MemberCategory.find(q).sort({ sortOrder: 1, code: 1 }).lean()
       res.json(rows)
     } catch (e) {
@@ -22,7 +22,7 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.post("/", checkUserLevel("admin"), async (req, res) => {
+  router.post("/", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const name = String(req.body.name || "").trim()
       const code = normalizeCategoryCode(req.body.code)
@@ -38,10 +38,10 @@ module.exports = (vakolat) => {
       }
       let sortOrder = req.body.sortOrder
       if (typeof sortOrder !== "number" || Number.isNaN(sortOrder)) {
-        const max = await MemberCategory.findOne().sort({ sortOrder: -1 }).select("sortOrder").lean()
+        const max = await MemberCategory.findOne({ branchId: req.branchId }).sort({ sortOrder: -1 }).select("sortOrder").lean()
         sortOrder = max?.sortOrder != null ? max.sortOrder + 1 : 1
       }
-      const doc = await MemberCategory.create({ code, name, kafedra, isActive: true, sortOrder })
+      const doc = await MemberCategory.create({ branchId: req.branchId, code, name, kafedra, isActive: true, sortOrder })
       res.status(201).json(doc)
     } catch (e) {
       if (e?.code === 11000) {
@@ -52,13 +52,13 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.put("/:id", checkUserLevel("admin"), async (req, res) => {
+  router.put("/:id", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const id = req.params.id
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(400).json({ error: "Noto‘g‘ri id" })
       }
-      const doc = await MemberCategory.findById(id)
+      const doc = await MemberCategory.findOne({ _id: id, branchId: req.branchId })
       if (!doc) {
         return res.status(404).json({ error: "Topilmadi" })
       }
@@ -103,13 +103,13 @@ module.exports = (vakolat) => {
     }
   })
 
-  router.delete("/:id", checkUserLevel("admin"), async (req, res) => {
+  router.delete("/:id", checkUserLevel("admin"), requireBranch, async (req, res) => {
     try {
       const id = req.params.id
       if (!mongoose.Types.ObjectId.isValid(id)) {
         return res.status(400).json({ error: "Noto‘g‘ri id" })
       }
-      const doc = await MemberCategory.findByIdAndDelete(id)
+      const doc = await MemberCategory.findOneAndDelete({ _id: id, branchId: req.branchId })
       if (!doc) {
         return res.status(404).json({ error: "Topilmadi" })
       }

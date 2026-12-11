@@ -23,48 +23,72 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     updatedAt: { type: Date, default: Date.now },
   })
 
-  const staffDepartmentSchema = new mongoose.Schema(
+  const branchSchema = new mongoose.Schema(
     {
       name: { type: String, required: true, trim: true },
+      code: { type: String, required: true, trim: true, uppercase: true },
+      city: { type: String, default: "", trim: true },
+      memberIdPrefix: {
+        type: String,
+        required: true,
+        trim: true,
+        uppercase: true,
+        match: /^[A-Z]{3}$/,
+      },
+      memberIdNext: { type: Number, required: true, min: 1, default: 1 },
       isActive: { type: Boolean, default: true },
     },
     { timestamps: true },
   )
-  staffDepartmentSchema.index({ name: 1 }, { unique: true })
+  branchSchema.index({ code: 1 }, { unique: true })
+  branchSchema.index({ memberIdPrefix: 1 }, { unique: true })
+
+  const staffDepartmentSchema = new mongoose.Schema(
+    {
+      name: { type: String, required: true, trim: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
+      isActive: { type: Boolean, default: true },
+    },
+    { timestamps: true },
+  )
+  staffDepartmentSchema.index({ branchId: 1, name: 1 }, { unique: true })
 
   const staffPositionSchema = new mongoose.Schema(
     {
       name: { type: String, required: true, trim: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       isActive: { type: Boolean, default: true },
       sortOrder: { type: Number, default: 1 },
     },
     { timestamps: true },
   )
-  staffPositionSchema.index({ name: 1 }, { unique: true })
+  staffPositionSchema.index({ branchId: 1, name: 1 }, { unique: true })
 
   const memberCategorySchema = new mongoose.Schema(
     {
       code: { type: String, required: true, trim: true, match: /^\d{4}$/ },
       name: { type: String, required: true, trim: true },
       kafedra: { type: Number, min: 1, max: 4, default: 3 },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       isActive: { type: Boolean, default: true },
       sortOrder: { type: Number, default: 1 },
     },
     { timestamps: true },
   )
-  memberCategorySchema.index({ code: 1 }, { unique: true })
-  memberCategorySchema.index({ name: 1 }, { unique: true })
+  memberCategorySchema.index({ branchId: 1, code: 1 }, { unique: true })
+  memberCategorySchema.index({ branchId: 1, name: 1 }, { unique: true })
 
   const memberCompanySchema = new mongoose.Schema(
     {
       code: { type: String, required: true, trim: true },
       name: { type: String, required: true, trim: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       isActive: { type: Boolean, default: true },
       sortOrder: { type: Number, default: 1 },
     },
     { timestamps: true },
   )
-  memberCompanySchema.index({ code: 1 }, { unique: true })
+  memberCompanySchema.index({ branchId: 1, code: 1 }, { unique: true })
 
   const userSchema = new mongoose.Schema({
     nickname: { type: String, required: true, unique: true },
@@ -78,6 +102,9 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     permissionGroups: [{ type: mongoose.Schema.Types.ObjectId, ref: "PermissionGroup" }],
     staffDepartment: { type: mongoose.Schema.Types.ObjectId, ref: "StaffDepartment", default: null },
     staffPosition: { type: mongoose.Schema.Types.ObjectId, ref: "StaffPosition", default: null },
+    branchIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Branch" }],
+    preferredBranchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null },
+    skipBranchPrompt: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
   })
 
@@ -192,10 +219,11 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
 
   const libraryUserSchema = new mongoose.Schema(
     {
-      passport: { type: String, required: true, unique: true },
+      passport: { type: String, required: true },
       fullname: { type: String, required: true },
-      ticketId: { type: String, required: true, unique: true },
-      globalTicketNumber: { type: Number, required: true, unique: true },
+      ticketId: { type: String, required: true },
+      globalTicketNumber: { type: Number, required: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       ticketHistory: [
         {
           date: { type: Date, required: true },
@@ -208,6 +236,9 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     },
     { timestamps: true },
   )
+  libraryUserSchema.index({ branchId: 1, passport: 1 }, { unique: true })
+  libraryUserSchema.index({ branchId: 1, ticketId: 1 }, { unique: true })
+  libraryUserSchema.index({ branchId: 1, globalTicketNumber: 1 }, { unique: true })
 
   const ticketSchema = new mongoose.Schema(
     {
@@ -217,26 +248,32 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
       date: { type: Date, required: true },
       dailyOrderNumber: { type: Number, required: true },
       globalTicketNumber: { type: Number, required: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       isUpdate: { type: Boolean, default: false },
       nameChanged: { type: Boolean, default: false },
       createdAt: { type: Date, default: Date.now },
     },
     { timestamps: true },
   )
+  ticketSchema.index({ branchId: 1, date: 1, passport: 1 })
+  ticketSchema.index({ branchId: 1, date: 1, dailyOrderNumber: 1 })
 
   const paymentAccountSchema = new mongoose.Schema(
     {
-      userNo: { type: String, required: true, unique: true, index: true },
+      userNo: { type: String, required: true, index: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       balance: { type: Number, default: 0 },
       status: { type: String, default: "active" },
       meta: { type: mongoose.Schema.Types.Mixed, default: {} },
     },
     { timestamps: true },
   )
+  paymentAccountSchema.index({ branchId: 1, userNo: 1 }, { unique: true })
 
   const paymentTransactionSchema = new mongoose.Schema(
     {
       userNo: { type: String, required: true, index: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       type: {
         type: String,
         enum: ["top_up", "spend", "adjustment", "migration"],
@@ -257,13 +294,14 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     },
     { timestamps: true },
   )
-  paymentTransactionSchema.index({ userNo: 1, createdAt: -1 })
+  paymentTransactionSchema.index({ branchId: 1, userNo: 1, createdAt: -1 })
 
   const paymentServiceSchema = new mongoose.Schema(
     {
       name: { type: String, required: true },
       code: { type: String, default: "" },
       price: { type: Number, required: true, min: 0, default: 0 },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       isActive: { type: Boolean, default: true },
     },
     { timestamps: true },
@@ -273,6 +311,7 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     {
       name: { type: String, required: true },
       code: { type: String, default: "" },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       isActive: { type: Boolean, default: true },
     },
     { timestamps: true },
@@ -282,22 +321,26 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     {
       expertId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
       departmentId: { type: mongoose.Schema.Types.ObjectId, ref: "PaymentDepartment", required: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       isActive: { type: Boolean, default: true },
     },
     { timestamps: true },
   )
-  userDepartmentSchema.index({ expertId: 1, departmentId: 1 }, { unique: true })
+  userDepartmentSchema.index({ branchId: 1, expertId: 1, departmentId: 1 }, { unique: true })
 
   const systemSettingsSchema = new mongoose.Schema(
     {
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       paymentRequireZalForServiceProvision: { type: Boolean, default: false },
     },
     { timestamps: true },
   )
+  systemSettingsSchema.index({ branchId: 1 }, { unique: true })
 
   const paymentServiceProvisionSchema = new mongoose.Schema(
     {
       userNo: { type: String, required: true, index: true },
+      branchId: { type: mongoose.Schema.Types.ObjectId, ref: "Branch", default: null, index: true },
       departmentId: { type: mongoose.Schema.Types.ObjectId, ref: "PaymentDepartment", default: null },
       items: [
         {
@@ -318,6 +361,7 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     },
     { timestamps: true },
   )
+  paymentServiceProvisionSchema.index({ branchId: 1, userNo: 1, createdAt: -1 })
 
   const Documents = yoqlama.model("Document", documentSchema)
   const Categories = yoqlama.model("Razdel", razdelSchema)
@@ -335,6 +379,7 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
   const PaymentServiceProvision = vakolat.model("PaymentServiceProvision", paymentServiceProvisionSchema)
   const SystemSettings = vakolat.model("SystemSettings", systemSettingsSchema)
 
+  const Branch = vakolat.model("Branch", branchSchema)
   const Permission = vakolat.model("Permission", permissionSchema)
   const PermissionGroup = vakolat.model("PermissionGroup", permissionGroupSchema)
   const Contestant = vakolat.model("Websites", contestantSchema)
@@ -367,6 +412,7 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
     UserDepartment,
     PaymentServiceProvision,
     SystemSettings,
+    Branch,
     Permission,
     PermissionGroup,
     Contestant,
@@ -387,6 +433,7 @@ function registerModels({ vakolat, yoqlama, nazorat }) {
 
 function attachCoreModelsToAppLocals(app, models) {
   app.locals.User = models.User
+  app.locals.Branch = models.Branch
   app.locals.StaffDepartment = models.StaffDepartment
   app.locals.StaffPosition = models.StaffPosition
   app.locals.MemberCategory = models.MemberCategory
@@ -400,6 +447,7 @@ function attachCoreModelsToAppLocals(app, models) {
   app.locals.PaymentDepartment = models.PaymentDepartment
   app.locals.UserDepartment = models.UserDepartment
   app.locals.PaymentServiceProvision = models.PaymentServiceProvision
+  app.locals.SystemSettings = models.SystemSettings
 }
 
 module.exports = {
