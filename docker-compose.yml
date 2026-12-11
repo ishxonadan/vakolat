@@ -1,0 +1,41 @@
+# Host port 7777 on every interface: http://127.0.0.1:7777 and http://<server-ip>:7777
+# In Dokploy use Compose (not Stack). Put secrets in the Environment tab; they are written to .env.
+
+services:
+  vakolat:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:7777:7070"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "7070"
+      APP_ENV: prod
+      NODE_ENV: production
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - uploads:/app/uploads
+      - goal:/app/goal
+      - backup:/app/backup
+      - rolik:/app/public/rolik
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:7070/').then((r)=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  uploads:
+  goal:
+  backup:
+  rolik:

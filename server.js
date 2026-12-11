@@ -1468,7 +1468,7 @@ if (serveBuiltClient) {
 
 const PORT = Number(process.env.PORT) || 7070
 
-app.listen(PORT, async () => {
+app.listen(PORT, "0.0.0.0", async () => {
   console.log(`Server is running on \x1b[34mhttp://localhost:${PORT}\x1b[0m`)
   try {
     await ensureDefaultStaffDepartment({ StaffDepartment })

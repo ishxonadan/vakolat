@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.github
+graphify-out
+uploads
+goal
+backup
+public/rolik
+coverage
+.cursor
+.env
+test
+*.md
+*.log
