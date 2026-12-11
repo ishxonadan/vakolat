@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "server.js": {
-    "mtime": 1796949486.911449,
-    "seen": 1796949511.2095494,
-    "ast_hash": "e5555ea472d3f25a643932797535105f",
+    "mtime": 1797014973.9047782,
+    "seen": 1797015568.728694,
+    "ast_hash": "b37656a713b530af736ba8f4b69dfe3f",
     "semantic_hash": ""
   },
   "src/App.vue": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "src/views/Dashboard.vue": {
-    "mtime": 1796947449.6159453,
-    "seen": 1796947453.4237242,
-    "ast_hash": "5967bdcd755b79a0ede0a98e7ff7c39f",
+    "mtime": 1797015563.6365838,
+    "seen": 1797015568.728694,
+    "ast_hash": "7e07f76358f987b09db36d74e26420dc",
     "semantic_hash": ""
   },
   "src/views/pages/Crud.vue": {
@@ -1503,6 +1503,24 @@
     "mtime": 1796947633.9753094,
     "seen": 1796949511.2105482,
     "ast_hash": "4caf0e99f31c4361579bec2e020c0ad3",
+    "semantic_hash": ""
+  },
+  "docker-compose.yml": {
+    "mtime": 1797014973.9037786,
+    "seen": 1797015568.728694,
+    "ast_hash": "ccb54a2e433d06cbf22a535b2af5d2ca",
+    "semantic_hash": ""
+  },
+  "docker-entrypoint.js": {
+    "mtime": 1797014973.9047782,
+    "seen": 1797015568.728694,
+    "ast_hash": "cec1ce1e6c8823eb1c7e6bd84f8819d1",
+    "semantic_hash": ""
+  },
+  "public/cabinet-banner-night.jpg": {
+    "mtime": 1797015453.0469122,
+    "seen": 1797015568.728694,
+    "ast_hash": "8bc7eaa5b8121b84b408a5fd80918e8c",
     "semantic_hash": ""
   },
   "package-lock.json": {

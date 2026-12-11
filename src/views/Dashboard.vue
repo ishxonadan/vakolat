@@ -42,6 +42,12 @@ const liveClock = computed(() => {
   return `${hh}:${mm}:${ss}`
 })
 
+const welcomeBannerSrc = computed(() => {
+  const hour = now.value.getHours()
+  const isNight = hour >= 18 || hour < 6
+  return isNight ? '/cabinet-banner-night.jpg' : '/cabinet-banner.png'
+})
+
 const formatCount = (value) => {
   const n = Number(value)
   if (!Number.isFinite(n)) return '0'
@@ -125,7 +131,7 @@ onUnmounted(() => {
   <div class="cabinet-home">
     <section class="welcome">
       <img
-        src="/cabinet-banner.png"
+        :src="welcomeBannerSrc"
         alt="O'zbekiston Milliy kutubxonasi binosi"
         class="welcome-photo"
       />
