@@ -98,7 +98,8 @@ body {
     background: var(--cabinet-surface) !important;
     border-right: 0;
     box-shadow: 0 1px 2px 0 rgba(11, 28, 48, 0.05) !important;
-    padding: 16px !important;
+    /* Extra bottom space so Talqin clears the fixed SessionTimer bar */
+    padding: 16px 16px calc(2.5rem + 20px) !important;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -240,6 +241,7 @@ body {
 
 .layout-menu-version {
     margin-top: auto;
+    flex-shrink: 0;
     font-size: 12px;
     line-height: 18px;
     color: var(--cabinet-muted);

@@ -42,4 +42,6 @@ app.use(ToastService);
 app.use(ConfirmationService);
 updatePreset(vakolatPreset);
 
+window.author = 'Ilhom Qodirov tomonidan yasalgan';
+
 app.mount('#app');
