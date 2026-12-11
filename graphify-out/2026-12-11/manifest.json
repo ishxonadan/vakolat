@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "src/layout/AppTopbar.vue": {
-    "mtime": 1796946757.6476545,
-    "seen": 1796946764.512585,
-    "ast_hash": "b0097b728c394689448275a325282090",
+    "mtime": 1796947367.757702,
+    "seen": 1796947372.4501936,
+    "ast_hash": "f773048fb702a74c7b879445b7c037ff",
     "semantic_hash": ""
   },
   "src/layout/composables/layout.js": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "src/views/Dashboard.vue": {
-    "mtime": 1796944373.6074803,
-    "seen": 1796944380.601723,
-    "ast_hash": "4aee007b652601b5b941f46b258c1869",
+    "mtime": 1796947449.6159453,
+    "seen": 1796947453.4237242,
+    "ast_hash": "5967bdcd755b79a0ede0a98e7ff7c39f",
     "semantic_hash": ""
   },
   "src/views/pages/Crud.vue": {
@@ -1476,15 +1476,15 @@
     "semantic_hash": ""
   },
   "routes/tashrif.routes.js": {
-    "mtime": 1796946330.7918782,
-    "seen": 1796946360.7871115,
-    "ast_hash": "aad5cfdebe053274869277d5dc81d6ad",
+    "mtime": 1796946995.9395585,
+    "seen": 1796947004.2744026,
+    "ast_hash": "ab3631a625fc577a11071198cc741b0e",
     "semantic_hash": ""
   },
   "src/views/pages/tashrif.vue": {
-    "mtime": 1796946930.0048542,
-    "seen": 1796946934.9904392,
-    "ast_hash": "7e6d724329745eb60373f936eb324cd0",
+    "mtime": 1796946998.4771812,
+    "seen": 1796947004.2744026,
+    "ast_hash": "d26ae4b1e4e34f320bb69195d8da3bd0",
     "semantic_hash": ""
   },
   "public/nazorat-logo.png": {
@@ -1497,6 +1497,12 @@
     "mtime": 1796946281.6618454,
     "seen": 1796946764.512585,
     "ast_hash": "767c455e80633e7fc6a342621b9e568d",
+    "semantic_hash": ""
+  },
+  "public/nazorat-logo-night.svg": {
+    "mtime": 1796947103.35938,
+    "seen": 1796947142.3250852,
+    "ast_hash": "201678c989789114e583a3efd77678b0",
     "semantic_hash": ""
   },
   "package-lock.json": {

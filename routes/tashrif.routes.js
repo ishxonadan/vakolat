@@ -101,8 +101,62 @@ function cellText(value) {
   return String(value ?? "").slice(0, 500)
 }
 
-module.exports = () => {
+function dateStamp(date) {
+  return date.toISOString().split("T")[0]
+}
+
+function timeStamp(date) {
+  return date.toTimeString().split(" ")[0]
+}
+
+async function logVisitor(db, id) {
+  const currentDate = new Date()
+  const date = dateStamp(currentDate)
+  const currentTime = timeStamp(currentDate)
+  const tashrif = db.collection("tashrif")
+  const existingLog = await tashrif.findOne({ id, date })
+  if (!existingLog) {
+    await tashrif.insertOne({ id, date, keldi: currentTime, ketdi: null, count: 1 })
+    return "ok"
+  }
+
+  const keldiTime = existingLog.keldi ? new Date(`${date}T${existingLog.keldi}`) : null
+  const ketdiTime = existingLog.ketdi ? new Date(`${date}T${existingLog.ketdi}`) : null
+  const latestTime = ketdiTime && (!keldiTime || ketdiTime > keldiTime) ? ketdiTime : keldiTime
+  if (latestTime && currentDate - latestTime < 60000) return "flood"
+
+  await tashrif.updateOne(
+    { _id: existingLog._id },
+    { $set: { ketdi: currentTime }, $inc: { count: 1 } },
+  )
+  return "ok"
+}
+
+async function statVisitor(db, id, user) {
+  const currentDate = new Date()
+  const date = dateStamp(currentDate)
+  const currentTime = timeStamp(currentDate)
+  const stat = db.collection("stat")
+  const existingLog = await stat.findOne({ id, date, xodim: user })
+  if (existingLog?.soat) {
+    const lastVisit = new Date(`${date}T${existingLog.soat}`)
+    if (currentDate - lastVisit <= 3600000) return
+  } else if (existingLog) {
+    return
+  }
+  await stat.insertOne({ id, date, soat: currentTime, xodim: user })
+}
+
+module.exports = (nazoratConnection) => {
   const router = express.Router()
+
+  const recordVisit = async (place, id, user) => {
+    const db = nazoratConnection?.db
+    if (!db) return "ok"
+    if (place === "darvoza") return logVisitor(db, id)
+    await statVisitor(db, id, user)
+    return "ok"
+  }
 
   router.post("/lookup", verifyToken, async (req, res) => {
     const code = String(req.body?.code || "").trim().toUpperCase()
@@ -112,6 +166,14 @@ module.exports = () => {
     }
 
     const title = code + id
+    const place = req.body?.place === "darvoza" ? "darvoza" : "oddiy"
+    let visitStatus = "ok"
+    try {
+      visitStatus = await recordVisit(place, title, String(req.user?.nickname || ""))
+    } catch (error) {
+      console.error("Tashrif visit log failed:", error.message)
+    }
+
     try {
       const response = await axios.request({
         method: "post",
@@ -137,10 +199,10 @@ module.exports = () => {
         data: lookupXml(title),
       })
       const visitor = parseVisitor(response.data)
-      return res.json({ title, ...visitor })
+      return res.json({ title, ...visitor, place, visitStatus })
     } catch (error) {
       console.error("Tashrif lookup failed:", error.message)
-      return res.json(emptyVisitor(title))
+      return res.json({ ...emptyVisitor(title), place, visitStatus })
     }
   })
 

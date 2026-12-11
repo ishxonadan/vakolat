@@ -3,11 +3,14 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import apiService from '@/service/api.service'
 
 const STORAGE_KEY = 'nazorat-visitors'
+const ENTRANCE_STORAGE_KEY = 'nazorat-visitors-kirish'
 const LEGACY_STORAGE_KEY = 'tashrif-visitors'
+const PLACE_KEY = 'nazorat-place'
 
 const visitors = ref([])
 const userId = ref('')
 const numberInput = ref(null)
+const place = ref('oddiy')
 
 /** Same split as Nazorat: letter code (default AAA) plus up to 10 digits. */
 const splitVisitorId = (raw) => {
@@ -19,6 +22,7 @@ const splitVisitorId = (raw) => {
 }
 const duplicate = ref(false)
 const wrongId = ref(false)
+const flood = ref(false)
 const adding = ref(false)
 const exporting = ref(false)
 const excelError = ref('')
@@ -68,24 +72,65 @@ const entryTime = () => {
   return `${hours}:${minutes}`
 }
 
+const listKey = () => (place.value === 'darvoza' ? ENTRANCE_STORAGE_KEY : STORAGE_KEY)
+
+const readList = (key) => {
+  const saved = localStorage.getItem(key)
+  if (!saved) return []
+  const parsed = JSON.parse(saved)
+  return Array.isArray(parsed) ? parsed : []
+}
+
 const persist = () => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(visitors.value))
+    localStorage.setItem(listKey(), JSON.stringify(visitors.value))
   } catch (error) {
     console.error('Nazorat list save failed:', error)
   }
 }
 
-onMounted(() => {
+const loadList = () => {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)
-    if (saved) {
-      const parsed = JSON.parse(saved)
-      if (Array.isArray(parsed)) visitors.value = parsed
+    if (place.value === 'darvoza') {
+      visitors.value = readList(ENTRANCE_STORAGE_KEY)
+      return
     }
+    const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)
+    if (!saved) {
+      visitors.value = []
+      return
+    }
+    const parsed = JSON.parse(saved)
+    visitors.value = Array.isArray(parsed) ? parsed : []
   } catch {
     visitors.value = []
   }
+}
+
+const selectPlace = (next) => {
+  if (next !== 'darvoza' && next !== 'oddiy') return
+  if (next === place.value) return
+  persist()
+  place.value = next
+  duplicate.value = false
+  wrongId.value = false
+  flood.value = false
+  try {
+    localStorage.setItem(PLACE_KEY, next)
+  } catch {
+    /* the choice still applies for this visit */
+  }
+  loadList()
+  numberInput.value?.focus()
+}
+
+onMounted(() => {
+  try {
+    if (localStorage.getItem(PLACE_KEY) === 'darvoza') place.value = 'darvoza'
+  } catch {
+    place.value = 'oddiy'
+  }
+  loadList()
   numberInput.value?.focus()
 })
 
@@ -98,6 +143,7 @@ const removeVisitor = (id) => {
 const addVisitor = async () => {
   duplicate.value = false
   wrongId.value = false
+  flood.value = false
   excelError.value = ''
 
   const parts = splitVisitorId(userId.value)
@@ -107,7 +153,8 @@ const addVisitor = async () => {
   }
 
   const title = parts.code + parts.number
-  if (visitors.value.some((row) => row.title === title)) {
+  const entrance = place.value === 'darvoza'
+  if (!entrance && visitors.value.some((row) => row.title === title)) {
     duplicate.value = true
     return
   }
@@ -117,7 +164,15 @@ const addVisitor = async () => {
     const person = await apiService.post('/tashrif/lookup', {
       code: parts.code,
       id: parts.number,
+      place: entrance ? 'darvoza' : 'oddiy',
     })
+    if (person.visitStatus === 'flood') {
+      flood.value = true
+      userId.value = ''
+      await nextTick()
+      numberInput.value?.focus()
+      return
+    }
     visitors.value.push({
       id: Date.now(),
       title: person.title || title,
@@ -173,7 +228,8 @@ const downloadExcel = async () => {
     const link = document.createElement('a')
     const formattedDate = new Date().toLocaleDateString('uz-UZ')
     link.href = url
-    link.download = `Nazorat hisobot ${formattedDate}.xlsx`
+    const mode = place.value === 'darvoza' ? 'Kirish' : 'Zallar'
+    link.download = `Nazorat ${mode} hisobot ${formattedDate}.xlsx`
     document.body.appendChild(link)
     link.click()
     link.remove()
@@ -243,6 +299,25 @@ const clearList = () => {
       </div>
       <p v-if="excelError" class="nazorat-error">{{ excelError }}</p>
 
+      <div class="nazorat-mode" role="group" aria-label="Nazorat rejimi">
+        <button
+          type="button"
+          class="nazorat-mode-btn"
+          :class="{ 'is-on': place === 'darvoza' }"
+          @click="selectPlace('darvoza')"
+        >
+          Kirish
+        </button>
+        <button
+          type="button"
+          class="nazorat-mode-btn"
+          :class="{ 'is-on': place === 'oddiy' }"
+          @click="selectPlace('oddiy')"
+        >
+          Zallar
+        </button>
+      </div>
+
       <form class="nazorat-form" @submit.prevent="addVisitor">
         <label for="nazorat-id">Foydalanuvchi ID'si:</label>
         <input
@@ -255,6 +330,7 @@ const clearList = () => {
         />
         <p v-if="duplicate" class="nazorat-error">Bu foydalanuvchida allaqachon yozilgan</p>
         <p v-if="wrongId" class="nazorat-error">ID noto'g'ri terildi</p>
+        <p v-if="flood" class="nazorat-error">Bir daqiqa ichida qayta yozib bo'lmaydi</p>
         <button type="submit" class="nazorat-btn nazorat-btn-primary" :disabled="adding">
           Qo'shish
         </button>
@@ -336,6 +412,39 @@ const clearList = () => {
 .nazorat-person {
   flex: 1;
   min-width: 0;
+}
+
+.nazorat-mode {
+  display: inline-flex;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding: 0.3rem;
+  border-radius: 12px;
+  background: var(--cabinet-bg-low, #eff4ff);
+}
+
+.nazorat-mode-btn {
+  border: 0;
+  border-radius: 9px;
+  padding: 0.45rem 1rem;
+  background: transparent;
+  color: #3f4945;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nazorat-mode-btn.is-on {
+  background: #fff;
+  color: #005444;
+  box-shadow: 0 1px 2px rgba(11, 28, 48, 0.12);
+}
+
+:global(.app-dark) .nazorat-mode-btn {
+  color: #e7eef6;
+}
+
+:global(.app-dark) .nazorat-mode-btn.is-on {
+  color: #005444;
 }
 
 .nazorat-form label {
