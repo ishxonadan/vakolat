@@ -602,7 +602,7 @@ body {
     background: var(--cabinet-surface);
 }
 
-.layout-wrapper:not(.layout-no-sidebar) .layout-topbar-logo {
+.layout-topbar-logo {
     position: absolute;
     left: calc(var(--cabinet-sidebar) / 2);
     top: 50%;
@@ -618,9 +618,5 @@ body {
     .layout-main-container {
         margin-left: 0 !important;
         padding-left: 0 !important;
-    }
-
-    .layout-topbar-logo-container {
-        margin-left: 105px;
     }
 }
