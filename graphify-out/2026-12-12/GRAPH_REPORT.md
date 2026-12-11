@@ -1,13 +1,13 @@
 # Graph Report - vakolat  (2026-12-12)
 
 ## Corpus Check
-- 227 files · ~246,850 words
+- 228 files · ~247,935 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 32 file(s) not represented in the graph (top: .scss 18, (none) 8, .bin 3)
 
 ## Summary
-- 2612 nodes · 4123 edges · 143 communities (122 shown, 21 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 93 edges (avg confidence: 0.85)
+- 2636 nodes · 4153 edges · 139 communities (121 shown, 18 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 94 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
@@ -25,7 +25,7 @@
 - payment_balances.vue
 - onlayn-royxatdan-otganlar.vue
 - WebcamCapture.vue
-- jsonwebtoken
+- ticket-functions.test.js
 - InputDoc.vue
 - payment_service_provision.vue
 - diss_add.vue
@@ -51,7 +51,7 @@
 - diss_soha.vue
 - vakil_edit.vue
 - update-graph.js
-- rate.vue
+- api.service.js
 - tashrif.routes.js
 - diss_statistics.vue
 - plausible-debug.vue
@@ -63,7 +63,7 @@
 - diss_languages.vue
 - tashrif.vue
 - MemberList.vue
-- AppLayout.vue
+- filiallar.vue
 - vakillar.vue
 - Test Coverage
 - staff_positions.vue
@@ -105,7 +105,7 @@
 - MediaDoc.vue
 - memberCategories.js
 - scripts
-- uznel.service.js
+- members.routes.js
 - Dashboard.vue
 - allowBuilds
 - library-locations.vue
@@ -113,7 +113,7 @@
 - vite.config.mjs
 - pico
 - debug-pullik-user.js
-- tv.routes.js
+- chai
 - detectFace
 - startFaceDetection
 - itemCost
@@ -122,13 +122,13 @@
 - loadProvisions
 - debug-pullik-service-pricing-source.js
 - jsconfig.json
-- ChartDoc.vue
+- AppLayout.vue
 - debug-pullik-keys.js
 - uznelCompanies.js
 - formatCountdown
 - payment_history.vue
-- survey.routes.js
-- api.service.js
+- uznel.service.js
+- SettingsPage.vue
 - loadStatistics
 - vercel.json
 - readme.md
@@ -137,28 +137,24 @@
 - SessionTimer.vue
 - calculateTickerDuration
 - tailwindcss-primeui
-- api.service.js
-- TreeDoc.vue
+- fetchMembers
+- isMrzCharsetKey
 - picoFaceDetect.js
 - logo.test.js
-- FileDoc.vue
-- layout.js
+- paymentLabels.js
+- auth.service.test.js
 - mongoose
-- MiscDoc.vue
+- toCategoryOptions
 - memberCategories.js
 - branches.routes.js
-- formatMonthLabel
 - import-payment-services-2026.js
-- seed-permissions.js
-- activePeriodLabel
-- isPeriodOptionDisabled
 
 ## God Nodes (most connected - your core abstractions)
-1. `vue` - 76 edges
-2. `primevue` - 54 edges
-3. `router` - 42 edges
-4. `mongoose` - 36 edges
-5. `ApiService` - 35 edges
+1. `vue` - 77 edges
+2. `primevue` - 55 edges
+3. `router` - 43 edges
+4. `ApiService` - 36 edges
+5. `mongoose` - 36 edges
 6. `apiFetch()` - 32 edges
 7. `AuthService` - 31 edges
 8. `verifyToken()` - 30 edges
@@ -166,10 +162,10 @@
 10. `express` - 30 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Project snapshot (technical memory)` --references--> `apiFetch()`  [INFERRED]
-  snapshot.md → src/utils/api.js
 - `Project snapshot (technical memory)` --references--> `verifyToken()`  [INFERRED]
   snapshot.md → src/middleware/auth.middleware.js
+- `Project snapshot (technical memory)` --references--> `apiFetch()`  [INFERRED]
+  snapshot.md → src/utils/api.js
 - `Project snapshot (technical memory)` --references--> `checkAnyPermissions()`  [INFERRED]
   snapshot.md → src/middleware/auth.middleware.js
 - `createTicketsRoutes()` --indirect_call--> `requireBranch()`  [INFERRED]
@@ -180,15 +176,15 @@
 ## Import Cycles
 - None detected.
 
-## Communities (143 total, 21 thin omitted)
+## Communities (139 total, 18 thin omitted)
 
 ### Community 0 - "server.js"
 Cohesion: 0.03
-Nodes (53): mongoKeys, adminRoutes, app, APP_ENV_ALIASES, appEnvRaw, auditRoutes, authRoutes, backupFolder (+45 more)
+Nodes (59): mongoKeys, adminRoutes, app, APP_ENV_ALIASES, appEnvRaw, auditRoutes, authRoutes, backupFolder (+51 more)
 
 ### Community 1 - "azo-bolganlar.vue"
 Cohesion: 0.05
-Nodes (39): activeTab, applySearch(), buildSearchBody(), canRecordNext, canRecordPrev, cardPreviewOpen, categories, currentPage (+31 more)
+Nodes (29): activeTab, canRecordNext, canRecordPrev, cardPreviewOpen, categories, currentPage, exporting, imageSource (+21 more)
 
 ### Community 2 - "tv.vue"
 Cohesion: 0.04
@@ -211,20 +207,20 @@ Cohesion: 0.06
 Nodes (33): amount, canProvideService, canQuickSearch, canSpend, canTopup, canViewOverview, canViewUserTransactions, comment (+25 more)
 
 ### Community 7 - "onlayn-royxatdan-otganlar.vue"
-Cohesion: 0.06
-Nodes (32): toCategoryOptions(), loadCategories(), activeTab, applySearch(), buildSearchBody(), cardPreviewOpen, categories, currentPage (+24 more)
+Cohesion: 0.07
+Nodes (29): activeTab, applySearch(), buildSearchBody(), cardPreviewOpen, categories, currentPage, exportExcel(), exporting (+21 more)
 
 ### Community 8 - "WebcamCapture.vue"
 Cohesion: 0.04
 Nodes (50): autoCapture, autoColorCorrection, autoCountdownDisabled, autoDetectFace, brightnessAdj, cameraReady, cameras, canvasElement (+42 more)
 
-### Community 9 - "jsonwebtoken"
-Cohesion: 0.10
-Nodes (17): bcrypt, chai, jsonwebtoken, fixtures, jwt, { expect }, jwt, { expect } (+9 more)
+### Community 9 - "ticket-functions.test.js"
+Cohesion: 0.50
+Nodes (3): { expect }, getTodayNormalized(), normalizeToCalendarDay()
 
 ### Community 10 - "InputDoc.vue"
-Cohesion: 0.07
-Nodes (26): CountryService, autoFilteredValue, autoValue, calendarValue, checkboxValue, colorValue, dropdownValue, dropdownValues (+18 more)
+Cohesion: 0.06
+Nodes (31): CountryService, NodeService, autoFilteredValue, autoValue, calendarValue, checkboxValue, colorValue, dropdownValue (+23 more)
 
 ### Community 11 - "payment_service_provision.vue"
 Cohesion: 0.06
@@ -235,8 +231,8 @@ Cohesion: 0.06
 Nodes (31): additional, annotation, approved_date, ashyo, author, categories, category_id, code (+23 more)
 
 ### Community 13 - "payment_statistics.vue"
-Cohesion: 0.07
-Nodes (25): activePresetLabel, activeSectionIndex, currentSpendingMonth, currentTopupMonth, customRange, dayDetailsLoading, detailSortField, detailSortOrder (+17 more)
+Cohesion: 0.06
+Nodes (32): activePeriodLabel, activePresetLabel, activeSectionIndex, currentSpendingMonth, currentTopupMonth, customRange, dayDetailsLoading, detailSortField (+24 more)
 
 ### Community 14 - "Test Suite Summary"
 Cohesion: 0.07
@@ -244,11 +240,11 @@ Nodes (29): Adding New Tests, API Operations, Authentication & Authorization, Bu
 
 ### Community 15 - "dependencies"
 Cohesion: 0.05
-Nodes (40): dependencies, bcrypt@^6.0.0, chart.js@3.3.2, cheerio@^1.1.0, concurrently@^9.0.1, cors@^2.8.5, docx@^8.5.0, exceljs@^4.4.0 (+32 more)
+Nodes (42): dependencies, axios@^1.7.7, bcrypt@^6.0.0, chart.js@3.3.2, cheerio@^1.1.0, concurrently@^9.0.1, cors@^2.8.5, docx@^8.5.0 (+34 more)
 
 ### Community 16 - "ticket_add.vue"
 Cohesion: 0.09
-Nodes (24): isMrzCharsetKey(), applyParsedId(), checkExistingUser(), consumeScanBuffer(), createTicket(), errors, existingUser, form (+16 more)
+Nodes (18): createTicket(), errors, existingUser, form, formatDate(), generatedTicket, isAutoFilled, isExistingTicket (+10 more)
 
 ### Community 17 - "initManualCropWithFace"
 Cohesion: 0.40
@@ -275,8 +271,8 @@ Cohesion: 0.11
 Nodes (20): activePermissions, confirm, confirmDeleteGroup(), confirmDeletePermission(), currentGroup, currentPermission, loadingGroups, loadingPermissions (+12 more)
 
 ### Community 23 - "auth.routes.js"
-Cohesion: 0.12
-Nodes (25): Auth, bcrypt, buildPermissions(), express, jwt, loadBranchesForUser(), mongoose, resolveLoginBranch() (+17 more)
+Cohesion: 0.13
+Nodes (18): Auth, bcrypt, buildPermissions(), express, jwt, loadBranchesForUser(), mongoose, resolveLoginBranch() (+10 more)
 
 ### Community 24 - "TableDoc.vue"
 Cohesion: 0.09
@@ -300,27 +296,27 @@ Nodes (13): currentYear, debugInfo, error, fetchResults(), isLoading, isSuperAdm
 
 ### Community 30 - "devDependencies"
 Cohesion: 0.07
-Nodes (37): author, description, devDependencies, autoprefixer@^10.4.19, chai@^4.5.0, eslint@^8.57.0, eslint-plugin-vue@^9.23.0, jsdom@^24.1.3 (+29 more)
+Nodes (36): author, description, devDependencies, autoprefixer@^10.4.19, eslint@^8.57.0, eslint-plugin-vue@^9.23.0, jsdom@^24.1.3, jsdom-global@^3.0.2 (+28 more)
 
 ### Community 31 - "vue"
-Cohesion: 0.12
-Nodes (10): vue, items, loading, dropdownItem, dropdownItems, cardMenu, items, menuRef (+2 more)
+Cohesion: 0.10
+Nodes (11): vue, items, loading, dropdownItem, dropdownItems, value, cardMenu, items (+3 more)
 
 ### Community 32 - "diss_soha.vue"
 Cohesion: 0.12
 Nodes (16): closeDialog(), confirm, confirmDelete(), dialogVisible, editingId, error, fetchFields(), fields (+8 more)
 
 ### Community 33 - "vakil_edit.vue"
-Cohesion: 0.10
-Nodes (17): confirmPassword, firstname, isActive, lastname, legacyPositionHint, loading, nickname, password (+9 more)
+Cohesion: 0.09
+Nodes (19): branchCatalog, confirmPassword, firstname, isActive, lastname, legacyPositionHint, loading, nickname (+11 more)
 
 ### Community 34 - "update-graph.js"
 Cohesion: 0.09
 Nodes (21): drainStdin(), finish(), fs, main(), os, path, readJson(), express (+13 more)
 
-### Community 35 - "rate.vue"
-Cohesion: 0.17
-Nodes (7): assigningWebsites, assignments, error, isLoading, maxExpertsReached, router, toast
+### Community 35 - "api.service.js"
+Cohesion: 0.10
+Nodes (15): ApiService, handleUnauthorized(), assigningWebsites, assignments, error, isLoading, maxExpertsReached, router (+7 more)
 
 ### Community 36 - "tashrif.routes.js"
 Cohesion: 0.09
@@ -366,9 +362,9 @@ Nodes (23): adding, addVisitor(), confirmClear, downloadExcel(), duplicate, entr
 Cohesion: 0.06
 Nodes (35): activeFilters, allColumns, applySearchNow(), canManageMembers, cellExportValue(), clearSearch(), columnFilterState, columnsPopover (+27 more)
 
-### Community 47 - "AppLayout.vue"
-Cohesion: 0.20
-Nodes (7): bindOutsideClickListener(), containerClass, isNazorat, isOutsideClicked(), { layoutConfig, layoutState, isSidebarActive, resetMenu }, outsideClickListener, route
+### Community 47 - "filiallar.vue"
+Cohesion: 0.18
+Nodes (9): dialogVisible, editingId, form, loading, loadRows(), rows, save(), saving (+1 more)
 
 ### Community 48 - "vakillar.vue"
 Cohesion: 0.11
@@ -383,16 +379,12 @@ Cohesion: 0.15
 Nodes (16): sortablejs@^1.15.7, sortablejs, activeCount, addNew(), deleteRow(), destroySortable(), initSortable(), listRef (+8 more)
 
 ### Community 51 - "vakil_add.vue"
-Cohesion: 0.12
-Nodes (14): confirmPassword, firstname, isActive, lastname, nickname, password, permissionGroupCatalog, router (+6 more)
+Cohesion: 0.11
+Nodes (16): branchCatalog, confirmPassword, firstname, isActive, lastname, nickname, password, permissionGroupCatalog (+8 more)
 
 ### Community 52 - "createTicketsRoutes"
 Cohesion: 0.14
 Nodes (11): qrcode@^1.5.4, qrcode, express, QRCode, router, createTicketsRoutes(), getNextDailyOrderNumber(), getTodayNormalized() (+3 more)
-
-### Community 53 - "router/index.js"
-Cohesion: 0.22
-Nodes (7): vue-router@^4.4.0, vue-router, { toggleDarkMode, isDarkTheme }, router, activeIndex, route, router
 
 ### Community 54 - "MenuDoc.vue"
 Cohesion: 0.14
@@ -427,8 +419,8 @@ Cohesion: 0.04
 Nodes (61): activeDialCode, addrRegion, addrRest, addrs, birthday, canManageMembers, canOpenCardPreview, canShowPrintButton (+53 more)
 
 ### Community 63 - "auth.middleware.js"
-Cohesion: 0.08
-Nodes (35): express, express, router, express, router, express, router, express (+27 more)
+Cohesion: 0.06
+Nodes (44): express, express, router, express, mongoose, express, router, express (+36 more)
 
 ### Community 64 - "apiFetch"
 Cohesion: 0.20
@@ -447,8 +439,8 @@ Cohesion: 0.28
 Nodes (9): buildMemberPayload(), cardDateExpired, formSignature, pad2(), parseBirthday(), resolveInsertDate(), syncToUznel(), toLocalYyyymmdd() (+1 more)
 
 ### Community 68 - "experts.routes.js"
-Cohesion: 0.15
-Nodes (14): calculateSorovnomaScore(), domainsMatch(), express, extractDomain(), jwt, router, bcrypt, express (+6 more)
+Cohesion: 0.07
+Nodes (28): bcrypt, jsonwebtoken, calculateSorovnomaScore(), domainsMatch(), express, extractDomain(), jwt, router (+20 more)
 
 ### Community 69 - "payment_departments.vue"
 Cohesion: 0.18
@@ -479,8 +471,8 @@ Cohesion: 0.15
 Nodes (17): activePeriodLabel, applyCustomRange(), customRange, formatDateDisplay(), formatDateToYmd(), getPresetRange(), isPeriodOptionDisabled(), loading (+9 more)
 
 ### Community 76 - "AppTopbar.vue"
-Cohesion: 0.13
-Nodes (11): currentUser, displayFullName, displayPosition, isImpersonating, isNazorat, { onMenuToggle, toggleDarkMode, isDarkTheme }, originalUser, route (+3 more)
+Cohesion: 0.09
+Nodes (17): activeBranch, activeBranchLabel, availableBranches, canSwitchBranch, currentUser, displayFullName, displayPosition, isImpersonating (+9 more)
 
 ### Community 77 - "ListDoc.vue"
 Cohesion: 0.25
@@ -495,8 +487,8 @@ Cohesion: 0.33
 Nodes (6): nextVideo(), onMouseMove(), previousVideo(), showControlsTemporarily(), toggleMute(), togglePlayPause()
 
 ### Community 80 - "MessagesDoc.vue"
-Cohesion: 0.22
-Nodes (4): email, message, toast, username
+Cohesion: 0.13
+Nodes (7): primevue, fileupload, toast, email, message, toast, username
 
 ### Community 81 - "diss_categories.vue"
 Cohesion: 0.10
@@ -530,9 +522,9 @@ Nodes (14): onPrintCard(), buildArgs(), buildPhotoUrl(), buildUznelCardPayload()
 Cohesion: 0.29
 Nodes (7): scripts, build, dev, graph, migrate:pullik, start, test
 
-### Community 89 - "uznel.service.js"
-Cohesion: 0.05
-Nodes (88): backfillIdNum(), backfillPositionNames(), memberCategories(), storedPosition(), applyCreateDefaults(), createOnlineRegistrant(), formatUserNo(), generateNextUserNo() (+80 more)
+### Community 89 - "members.routes.js"
+Cohesion: 0.08
+Nodes (42): backfillIdNum(), backfillPositionNames(), memberCategories(), storedPosition(), applyCreateDefaults(), createOnlineRegistrant(), formatUserNo(), generateNextUserNo() (+34 more)
 
 ### Community 90 - "Dashboard.vue"
 Cohesion: 0.17
@@ -558,9 +550,9 @@ Nodes (8): @primevue/auto-import-resolver@^4.0.1, unplugin-vue-components@^0.27.
 Cohesion: 0.60
 Nodes (4): getFirst(), mongoose, normalizeReaderId(), run()
 
-### Community 97 - "tv.routes.js"
-Cohesion: 0.13
-Nodes (10): axios@^1.7.7, axios, agent, axios, express, https, router, axios (+2 more)
+### Community 97 - "chai"
+Cohesion: 0.18
+Nodes (6): chai@^4.5.0, chai, { expect }, jwt, { expect }, { expect }
 
 ### Community 98 - "detectFace"
 Cohesion: 0.24
@@ -594,9 +586,9 @@ Nodes (3): inspectCollection(), mongoose, run()
 Cohesion: 0.50
 Nodes (3): compilerOptions, paths, exclude
 
-### Community 106 - "ChartDoc.vue"
-Cohesion: 0.15
-Nodes (11): barData, barOptions, { getPrimary, getSurface, isDarkTheme }, lineData, lineOptions, pieData, pieOptions, polarData (+3 more)
+### Community 106 - "AppLayout.vue"
+Cohesion: 0.08
+Nodes (21): bindOutsideClickListener(), containerClass, isNazorat, isOutsideClicked(), { layoutConfig, layoutState, isSidebarActive, resetMenu }, outsideClickListener, route, layoutConfig (+13 more)
 
 ### Community 108 - "uznelCompanies.js"
 Cohesion: 0.33
@@ -607,16 +599,16 @@ Cohesion: 0.50
 Nodes (4): canCancelRow(), cancelButtonLabel(), formatCountdown(), getCancelDeadline()
 
 ### Community 110 - "payment_history.vue"
-Cohesion: 0.14
-Nodes (12): paymentTransactionDirectionLabel(), paymentTransactionTypeLabel(), TX_DIRECTION_LABELS, TX_TYPE_LABELS, filters, loading, loadTransactions(), onPage() (+4 more)
+Cohesion: 0.18
+Nodes (8): filters, loading, loadTransactions(), onPage(), page, toast, total, transactions
 
-### Community 111 - "survey.routes.js"
-Cohesion: 0.29
-Nodes (3): crypto, express, router
+### Community 111 - "uznel.service.js"
+Cohesion: 0.10
+Nodes (49): crypto, express, router, addYearsYyyymmdd(), assertUznelOk(), axios, buildCardIssueXml(), buildDupChkXml() (+41 more)
 
-### Community 112 - "api.service.js"
-Cohesion: 0.13
-Nodes (13): primevue, ApiService, confirmPassword, currentPassword, loading, newPassword, toast, load() (+5 more)
+### Community 112 - "SettingsPage.vue"
+Cohesion: 0.17
+Nodes (8): activeIndex, route, router, confirmPassword, currentPassword, loading, newPassword, toast
 
 ### Community 113 - "loadStatistics"
 Cohesion: 0.29
@@ -627,65 +619,65 @@ Cohesion: 0.24
 Nodes (11): applyAutoAdjustmentsFromImage(), clamp(), computeAutoAdjustmentsFromStats(), initCamera(), onAutoColorToggle(), recomputeAutoAdjustments(), sampleCanvasStats(), sampleLiveAdjustments() (+3 more)
 
 ### Community 119 - "SessionTimer.vue"
-Cohesion: 0.25
-Nodes (8): calculateTimeLeft(), checkInterval, checkSession(), formatTimeLeft, isAuthenticated, router, timeLeft, toast
+Cohesion: 0.20
+Nodes (10): vue-router@^4.4.0, vue-router, calculateTimeLeft(), checkInterval, checkSession(), formatTimeLeft, isAuthenticated, router (+2 more)
 
 ### Community 120 - "calculateTickerDuration"
 Cohesion: 0.67
 Nodes (3): calculateTickerDuration(), startTickerRotation(), rotateTickerText()
 
-### Community 127 - "TreeDoc.vue"
+### Community 123 - "fetchMembers"
+Cohesion: 0.20
+Nodes (10): applySearch(), buildSearchBody(), exportExcel(), fetchMembers(), fetchUserVisits(), memberIsUznelSynced(), onUpdateCurrentPage(), openMemberDialog() (+2 more)
+
+### Community 127 - "isMrzCharsetKey"
 Cohesion: 0.33
-Nodes (5): NodeService, selectedTreeTableValue, selectedTreeValue, treeTableValue, treeValue
+Nodes (6): isMrzCharsetKey(), applyParsedId(), checkExistingUser(), consumeScanBuffer(), onScanKeydown(), onScanPaste()
 
 ### Community 130 - "picoFaceDetect.js"
 Cohesion: 0.36
 Nodes (12): analyzePhotoQuality(), clamp01(), detectLargestFace(), extractFaceGray(), eyeOpenness(), faceBrightness(), faceSharpness(), faceSymmetry() (+4 more)
 
-### Community 133 - "layout.js"
-Cohesion: 0.50
-Nodes (3): layoutConfig, layoutState, useLayout()
+### Community 132 - "paymentLabels.js"
+Cohesion: 0.40
+Nodes (4): paymentTransactionDirectionLabel(), paymentTransactionTypeLabel(), TX_DIRECTION_LABELS, TX_TYPE_LABELS
 
 ### Community 134 - "mongoose"
 Cohesion: 0.11
 Nodes (18): mongoose, auditLogSchema, mongoose, libraryLocationSchema, mongoose, mongoose, plausibleCacheSchema, mongoose (+10 more)
+
+### Community 135 - "toCategoryOptions"
+Cohesion: 0.67
+Nodes (3): toCategoryOptions(), loadCategories(), loadCategories()
 
 ### Community 136 - "memberCategories.js"
 Cohesion: 0.24
 Nodes (10): onToifaChange(), savedCard, classCodeToKafedra(), FALLBACK, KAFEDRA_OPTIONS, LEGACY_NAME_TO_CODE, normalizeKafedra(), normalizeMemberCategoryValue() (+2 more)
 
 ### Community 137 - "branches.routes.js"
-Cohesion: 0.16
-Nodes (12): express, mongoose, main(), assertDbEnv(), createDbConnections(), mongoose, REQUIRED_DB_ENV, DEFAULT_BRANCH (+4 more)
-
-### Community 138 - "formatMonthLabel"
-Cohesion: 0.67
-Nodes (3): formatMonthLabel(), spendingMonthOptions, topupMonthOptions
+Cohesion: 0.26
+Nodes (10): main(), assertDbEnv(), createDbConnections(), mongoose, REQUIRED_DB_ENV, DEFAULT_BRANCH, dropIndexSafe(), ensureDefaultBranch() (+2 more)
 
 ### Community 139 - "import-payment-services-2026.js"
 Cohesion: 0.29
 Nodes (5): mongoose, NEW_SERVICES, paymentServiceSchema, paymentTransactionSchema, WRITE_MODE
 
-### Community 140 - "seed-permissions.js"
-Cohesion: 0.50
-Nodes (4): addMissingPermissionIds(), ALL_PERMISSIONS, REGISTRAR_PERMISSIONS, seedPermissionsAndGroups()
-
 ## Knowledge Gaps
-- **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vue` connect `vue` to `azo-bolganlar.vue`, `tv.vue`, `tashriflar.vue`, `FileDoc.vue`, `layout.js`, `diss_edit.vue`, `onlayn-royxatdan-otganlar.vue`, `WebcamCapture.vue`, `payment_balances.vue`, `InputDoc.vue`, `payment_service_provision.vue`, `diss_add.vue`, `payment_statistics.vue`, `MiscDoc.vue`, `dependencies`, `ticket_add.vue`, `ip-access.vue`, `tickets.vue`, `Crud.vue`, `collect-data.vue`, `huquqlar.vue`, `TableDoc.vue`, `diss.vue`, `OverlayDoc.vue`, `ip-access-statistics.vue`, `jadval.vue`, `devDependencies`, `diss_soha.vue`, `vakil_edit.vue`, `rate.vue`, `diss_statistics.vue`, `plausible-debug.vue`, `vakil_logs.vue`, `add.vue`, `diss_akademik_daraja.vue`, `diss_languages.vue`, `tashrif.vue`, `MemberList.vue`, `AppLayout.vue`, `vakillar.vue`, `staff_positions.vue`, `vakil_add.vue`, `router/index.js`, `MenuDoc.vue`, `staff_departments.vue`, `Login.vue`, `payment_services.vue`, `member_companies.vue`, `pagination.service.js`, `AppMenu.vue`, `MemberForm.vue`, `payment_departments.vue`, `qidiruv_statistika.vue`, `member_categories.vue`, `diss_statistics.vue`, `AppTopbar.vue`, `ListDoc.vue`, `MessagesDoc.vue`, `diss_categories.vue`, `payment_hall_statistics.vue`, `MemberIdCard.vue`, `AppMenuItem.vue`, `MediaDoc.vue`, `Dashboard.vue`, `library-locations.vue`, `ChartDoc.vue`, `payment_history.vue`, `api.service.js`, `SessionTimer.vue`, `TreeDoc.vue`?**
-  _High betweenness centrality (0.347) - this node is a cross-community bridge._
+- **Why does `vue` connect `vue` to `azo-bolganlar.vue`, `tv.vue`, `tashriflar.vue`, `diss_edit.vue`, `payment_balances.vue`, `onlayn-royxatdan-otganlar.vue`, `WebcamCapture.vue`, `InputDoc.vue`, `payment_service_provision.vue`, `diss_add.vue`, `payment_statistics.vue`, `dependencies`, `ticket_add.vue`, `ip-access.vue`, `tickets.vue`, `Crud.vue`, `collect-data.vue`, `huquqlar.vue`, `TableDoc.vue`, `diss.vue`, `OverlayDoc.vue`, `ip-access-statistics.vue`, `jadval.vue`, `devDependencies`, `diss_soha.vue`, `vakil_edit.vue`, `api.service.js`, `diss_statistics.vue`, `plausible-debug.vue`, `vakil_logs.vue`, `add.vue`, `diss_akademik_daraja.vue`, `diss_languages.vue`, `tashrif.vue`, `MemberList.vue`, `filiallar.vue`, `vakillar.vue`, `staff_positions.vue`, `vakil_add.vue`, `MenuDoc.vue`, `staff_departments.vue`, `Login.vue`, `payment_services.vue`, `member_companies.vue`, `pagination.service.js`, `AppMenu.vue`, `MemberForm.vue`, `payment_departments.vue`, `qidiruv_statistika.vue`, `member_categories.vue`, `diss_statistics.vue`, `AppTopbar.vue`, `ListDoc.vue`, `MessagesDoc.vue`, `diss_categories.vue`, `payment_hall_statistics.vue`, `MemberIdCard.vue`, `AppMenuItem.vue`, `MediaDoc.vue`, `Dashboard.vue`, `library-locations.vue`, `AppLayout.vue`, `payment_history.vue`, `SettingsPage.vue`, `SessionTimer.vue`?**
+  _High betweenness centrality (0.323) - this node is a cross-community bridge._
 - **Should `server.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.030227743271221533 - nodes in this community are weakly interconnected._
-- **Why does `primevue` connect `api.service.js` to `azo-bolganlar.vue`, `tashriflar.vue`, `FileDoc.vue`, `diss_edit.vue`, `payment_balances.vue`, `onlayn-royxatdan-otganlar.vue`, `WebcamCapture.vue`, `payment_service_provision.vue`, `diss_add.vue`, `payment_statistics.vue`, `dependencies`, `ticket_add.vue`, `ip-access.vue`, `tickets.vue`, `Crud.vue`, `collect-data.vue`, `huquqlar.vue`, `diss.vue`, `OverlayDoc.vue`, `ip-access-statistics.vue`, `devDependencies`, `diss_soha.vue`, `vakil_edit.vue`, `rate.vue`, `diss_statistics.vue`, `plausible-debug.vue`, `vakil_logs.vue`, `diss_akademik_daraja.vue`, `diss_languages.vue`, `MemberList.vue`, `vakillar.vue`, `staff_positions.vue`, `vakil_add.vue`, `router/index.js`, `staff_departments.vue`, `payment_services.vue`, `member_companies.vue`, `pagination.service.js`, `MemberForm.vue`, `payment_departments.vue`, `qidiruv_statistika.vue`, `member_categories.vue`, `diss_statistics.vue`, `MessagesDoc.vue`, `diss_categories.vue`, `payment_hall_statistics.vue`, `library-locations.vue`, `payment_history.vue`, `SessionTimer.vue`?**
-  _High betweenness centrality (0.165) - this node is a cross-community bridge._
+  _Cohesion score 0.027972027972027972 - nodes in this community are weakly interconnected._
+- **Why does `primevue` connect `MessagesDoc.vue` to `azo-bolganlar.vue`, `tashriflar.vue`, `diss_edit.vue`, `payment_balances.vue`, `onlayn-royxatdan-otganlar.vue`, `WebcamCapture.vue`, `payment_service_provision.vue`, `diss_add.vue`, `payment_statistics.vue`, `dependencies`, `ticket_add.vue`, `ip-access.vue`, `tickets.vue`, `Crud.vue`, `collect-data.vue`, `huquqlar.vue`, `diss.vue`, `OverlayDoc.vue`, `ip-access-statistics.vue`, `devDependencies`, `diss_soha.vue`, `vakil_edit.vue`, `api.service.js`, `diss_statistics.vue`, `plausible-debug.vue`, `vakil_logs.vue`, `diss_akademik_daraja.vue`, `diss_languages.vue`, `MemberList.vue`, `filiallar.vue`, `vakillar.vue`, `staff_positions.vue`, `vakil_add.vue`, `staff_departments.vue`, `payment_services.vue`, `member_companies.vue`, `pagination.service.js`, `MemberForm.vue`, `payment_departments.vue`, `qidiruv_statistika.vue`, `member_categories.vue`, `diss_statistics.vue`, `diss_categories.vue`, `payment_hall_statistics.vue`, `library-locations.vue`, `payment_history.vue`, `SettingsPage.vue`, `SessionTimer.vue`?**
+  _High betweenness centrality (0.185) - this node is a cross-community bridge._
 - **Should `azo-bolganlar.vue` be split into smaller, more focused modules?**
-  _Cohesion score 0.05217391304347826 - nodes in this community are weakly interconnected._
-- **Why does `mongoose` connect `mongoose` to `debug-pullik-user.js`, `migrate-pullik.js`, `dotenv`, `experts.routes.js`, `debug-pullik-service-pricing-source.js`, `branches.routes.js`, `import-oquv-zallari-staff.js`, `debug-pullik-keys.js`, `import-payment-services-2026.js`, `dependencies`, `auth.routes.js`, `uznel.service.js`, `devDependencies`, `auth.middleware.js`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+  _Cohesion score 0.05405405405405406 - nodes in this community are weakly interconnected._
+- **Why does `mongoose` connect `mongoose` to `debug-pullik-user.js`, `migrate-pullik.js`, `dotenv`, `experts.routes.js`, `debug-pullik-service-pricing-source.js`, `branches.routes.js`, `import-oquv-zallari-staff.js`, `debug-pullik-keys.js`, `import-payment-services-2026.js`, `dependencies`, `auth.routes.js`, `members.routes.js`, `devDependencies`, `auth.middleware.js`?**
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Should `tv.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.044444444444444446 - nodes in this community are weakly interconnected._
 - **Should `tashriflar.vue` be split into smaller, more focused modules?**

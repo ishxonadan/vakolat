@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "src/components/MemberForm.vue": {
-    "mtime": 1796946124.4366448,
-    "seen": 1796946137.5560167,
-    "ast_hash": "45be9199c8cc6bea33a9eb32e6be3870",
+    "mtime": 1797017008.955951,
+    "seen": 1797017037.8121395,
+    "ast_hash": "a912b1fca86f71867a1eaf7ad6d0e532",
     "semantic_hash": ""
   },
   "src/components/MemberList.vue": {
@@ -414,9 +414,9 @@
     "semantic_hash": ""
   },
   "src/layout/AppMenu.vue": {
-    "mtime": 1796943739.165226,
-    "seen": 1796943758.7378666,
-    "ast_hash": "355e28fe5bebc6713a4bd0d02e75e2fa",
+    "mtime": 1797016979.4729998,
+    "seen": 1797017037.8121395,
+    "ast_hash": "5169c90a8210efc3f25fe04063a89260",
     "semantic_hash": ""
   },
   "src/layout/AppMenuItem.vue": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "src/layout/AppTopbar.vue": {
-    "mtime": 1796947367.757702,
-    "seen": 1796947372.4501936,
-    "ast_hash": "f773048fb702a74c7b879445b7c037ff",
+    "mtime": 1797016961.565189,
+    "seen": 1797017037.8121395,
+    "ast_hash": "91c509ca5c0d9ba456839c2184490ed4",
     "semantic_hash": ""
   },
   "src/layout/composables/layout.js": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "src/router/index.js": {
-    "mtime": 1796946326.345372,
-    "seen": 1796946360.7871115,
-    "ast_hash": "6ba4e0549d681cf8692aaeacbcd159f8",
+    "mtime": 1797016976.3825202,
+    "seen": 1797017037.8121395,
+    "ast_hash": "febf889373382a088da9aae1c329c0ac",
     "semantic_hash": ""
   },
   "src/service/CountryService.js": {
@@ -540,9 +540,9 @@
     "semantic_hash": ""
   },
   "src/service/auth.service.js": {
-    "mtime": 1797016592.2989025,
-    "seen": 1797016930.3467686,
-    "ast_hash": "416a8f8ed309a28cf11a481927b0b90e",
+    "mtime": 1797017025.738483,
+    "seen": 1797017037.8121395,
+    "ast_hash": "dc7dac2ff92fe896ee5476279a846926",
     "semantic_hash": ""
   },
   "src/service/pagination.service.js": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "src/views/Dashboard.vue": {
-    "mtime": 1797015563.6365838,
-    "seen": 1797015568.728694,
-    "ast_hash": "7e07f76358f987b09db36d74e26420dc",
+    "mtime": 1797017009.626075,
+    "seen": 1797017037.8121395,
+    "ast_hash": "c18eccd86db7f4b7f417404355d6334a",
     "semantic_hash": ""
   },
   "src/views/pages/Crud.vue": {
@@ -816,21 +816,21 @@
     "semantic_hash": ""
   },
   "src/views/pages/tv.vue": {
-    "mtime": 1761511341.7207255,
-    "seen": 1796246811.385337,
-    "ast_hash": "15ffcd72cb0cafc36ba826a6d1c0978b",
+    "mtime": 1797017010.2306836,
+    "seen": 1797017037.8121395,
+    "ast_hash": "2f20fc73c69915acde9d6c0b95f16478",
     "semantic_hash": ""
   },
   "src/views/pages/vakil_add.vue": {
-    "mtime": 1783652333.464748,
-    "seen": 1796246811.385337,
-    "ast_hash": "d4a0257ebb13279a824dbe560c422fed",
+    "mtime": 1797016988.2302668,
+    "seen": 1797017037.8121395,
+    "ast_hash": "b35620251433087529f0fd6b0d52f17a",
     "semantic_hash": ""
   },
   "src/views/pages/vakil_edit.vue": {
-    "mtime": 1783652333.464748,
-    "seen": 1796246811.385337,
-    "ast_hash": "72ac90317aec771cf7046ca8ab5ede6e",
+    "mtime": 1797017000.9194305,
+    "seen": 1797017037.8121395,
+    "ast_hash": "83ee5f7f341e99621d90bd2043c1293f",
     "semantic_hash": ""
   },
   "src/views/pages/vakil_logs.vue": {
@@ -1545,6 +1545,12 @@
     "mtime": 1797016499.5555408,
     "seen": 1797016930.3467686,
     "ast_hash": "51344663f2319aa08fbf2f6cc7a53fab",
+    "semantic_hash": ""
+  },
+  "src/views/pages/filiallar.vue": {
+    "mtime": 1797016975.2292087,
+    "seen": 1797017037.8121395,
+    "ast_hash": "e8656e6833eac1d72cb7b770781fa20f",
     "semantic_hash": ""
   },
   "package-lock.json": {

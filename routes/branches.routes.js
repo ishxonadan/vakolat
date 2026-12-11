@@ -2,10 +2,12 @@ const express = require("express")
 const mongoose = require("mongoose")
 const { verifyToken, checkUserLevel } = require("../src/middleware/auth.middleware")
 const { parsePrefixSequence } = require("../src/utils/branchContext")
+const { copyMemberCategoriesFromMain } = require("../src/bootstrap/copy-main-branch-categories")
 
 module.exports = function createBranchesRoutes(vakolat) {
   const router = express.Router()
   const Branch = vakolat.model("Branch")
+  const MemberCategory = vakolat.model("MemberCategory")
 
   function normalizePrefix(raw) {
     return String(raw || "")
@@ -71,6 +73,14 @@ module.exports = function createBranchesRoutes(vakolat) {
         memberIdNext: startAt,
         isActive: req.body?.isActive !== false,
       })
+
+      // New branches inherit Toifa list from the main (NLU) branch
+      await copyMemberCategoriesFromMain({
+        Branch,
+        MemberCategory,
+        targetBranchId: created._id,
+      })
+
       res.status(201).json(created)
     } catch (error) {
       if (error?.code === 11000) {

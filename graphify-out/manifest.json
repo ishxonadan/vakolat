@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "server.js": {
-    "mtime": 1797016687.5778387,
-    "seen": 1797016930.3467686,
-    "ast_hash": "e72e32268849391a75b070ae3574f3b5",
+    "mtime": 1797017524.209882,
+    "seen": 1797017531.3253531,
+    "ast_hash": "ca7f466b2e19700adf2540ab54573b8e",
     "semantic_hash": ""
   },
   "src/App.vue": {
@@ -648,9 +648,9 @@
     "semantic_hash": ""
   },
   "src/views/pages/auth/Login.vue": {
-    "mtime": 1797016612.958091,
-    "seen": 1797016930.3467686,
-    "ast_hash": "b7943e8a547bc30830cf4c10e58e9f76",
+    "mtime": 1797017272.0932245,
+    "seen": 1797017531.3263552,
+    "ast_hash": "7ed77fe16acb77d7eb0eb20504decd73",
     "semantic_hash": ""
   },
   "src/views/pages/azo-bolganlar.vue": {
@@ -1278,9 +1278,9 @@
     "semantic_hash": ""
   },
   "src/bootstrap/seed-member-categories.js": {
-    "mtime": 1792551518.4976358,
-    "seen": 1796246811.385337,
-    "ast_hash": "e296b67508e03142087b2732cf9c1f26",
+    "mtime": 1797017523.8987894,
+    "seen": 1797017531.3253531,
+    "ast_hash": "6c1309132eec4f042e49e16c42a93c9c",
     "semantic_hash": ""
   },
   "src/data/member-categories.defaults.js": {
@@ -1524,9 +1524,9 @@
     "semantic_hash": ""
   },
   "routes/branches.routes.js": {
-    "mtime": 1797016565.938946,
-    "seen": 1797016930.3467686,
-    "ast_hash": "b70c8cea0513e807a42c96b7c5f297ba",
+    "mtime": 1797017507.8717031,
+    "seen": 1797017531.324355,
+    "ast_hash": "e0edb1b4ee0217f742d5ed26de179d3e",
     "semantic_hash": ""
   },
   "scripts/migrate-branches.js": {
@@ -1551,6 +1551,12 @@
     "mtime": 1797016975.2292087,
     "seen": 1797017037.8121395,
     "ast_hash": "e8656e6833eac1d72cb7b770781fa20f",
+    "semantic_hash": ""
+  },
+  "src/bootstrap/copy-main-branch-categories.js": {
+    "mtime": 1797017515.8306787,
+    "seen": 1797017531.3253531,
+    "ast_hash": "5ed430365ae23196d72ec1484fb8e2ba",
     "semantic_hash": ""
   },
   "package-lock.json": {

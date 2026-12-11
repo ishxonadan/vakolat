@@ -40,6 +40,7 @@ const {
 const { ensureMemberCategoriesSeed } = require("./src/bootstrap/seed-member-categories")
 const { ensureMemberCompaniesSeed } = require("./src/bootstrap/seed-member-companies")
 const { ensureDefaultBranch } = require("./src/bootstrap/ensure-default-branch")
+const { ensureBranchesHaveMainCategories } = require("./src/bootstrap/copy-main-branch-categories")
 const { attachApiAudit } = require("./src/services/audit.service")
 
 const JWT_SECRET = process.env.JWT_SECRET
@@ -1508,8 +1509,9 @@ app.listen(PORT, "0.0.0.0", async () => {
     await ensureDefaultStaffDepartment({ StaffDepartment })
     await ensureStaffPositionsSeed({ StaffPosition })
     await migrateStaffPositionSortOrderToOneBased({ StaffPosition })
-    await ensureMemberCategoriesSeed({ MemberCategory })
+    await ensureMemberCategoriesSeed({ MemberCategory, Branch })
     await ensureMemberCompaniesSeed({ MemberCompany })
+    await ensureBranchesHaveMainCategories({ Branch, MemberCategory })
   } catch (e) {
     console.error("DB seed (branch / staff / categories):", e)
   }

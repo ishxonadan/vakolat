@@ -194,33 +194,6 @@ const returnToAdmin = () => {
     </nav>
 
     <div class="layout-topbar-actions">
-      <div v-if="!isNazorat && activeBranch" class="branch-switcher relative">
-        <button
-          type="button"
-          class="branch-switcher-btn"
-          :disabled="switchingBranch"
-          :title="activeBranchLabel"
-          @click="canSwitchBranch ? (showBranchMenu = !showBranchMenu) : null"
-        >
-          <i class="pi pi-building" aria-hidden="true"></i>
-          <span class="branch-switcher-label">{{ activeBranchLabel }}</span>
-          <i v-if="canSwitchBranch" class="pi pi-chevron-down text-xs" aria-hidden="true"></i>
-        </button>
-        <div v-if="showBranchMenu && canSwitchBranch" class="branch-switcher-menu">
-          <button
-            v-for="branch in availableBranches"
-            :key="branch.id"
-            type="button"
-            class="branch-switcher-item"
-            :class="{ 'is-active': branch.id === activeBranch?.id }"
-            @click="switchToBranch(branch)"
-          >
-            <strong>{{ branch.name }}</strong>
-            <small>{{ [branch.city, branch.code].filter(Boolean).join(' · ') }}</small>
-          </button>
-        </div>
-      </div>
-
       <button type="button" class="layout-topbar-action" @click="toggleDarkMode" title="Mavzu">
         <i :class="['pi', { 'pi-moon': isDarkTheme, 'pi-sun': !isDarkTheme }]"></i>
       </button>
@@ -275,6 +248,54 @@ const returnToAdmin = () => {
                 Vaqtinchalik kirish
               </span>
             </div>
+
+            <div v-if="!isNazorat && activeBranch" class="branch-switcher relative shrink-0">
+              <button
+                type="button"
+                class="branch-switcher-btn"
+                :class="{ 'is-menu': canSwitchBranch, 'is-open': showBranchMenu }"
+                :disabled="switchingBranch"
+                :title="activeBranchLabel"
+                :aria-haspopup="canSwitchBranch ? 'listbox' : undefined"
+                :aria-expanded="canSwitchBranch ? showBranchMenu : undefined"
+                @click="canSwitchBranch ? (showBranchMenu = !showBranchMenu) : null"
+              >
+                <svg class="branch-switcher-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 21h18" />
+                  <path d="M5 21V7l7-4 7 4v14" />
+                  <path d="M9 21v-6h6v6" />
+                  <path d="M9 10h.01M15 10h.01M9 14h.01M15 14h.01" />
+                </svg>
+                <span class="branch-switcher-copy">
+                  <span class="branch-switcher-label">{{ activeBranchLabel }}</span>
+                  <span v-if="activeBranch?.code" class="branch-switcher-code">{{ activeBranch.code }}</span>
+                </span>
+                <svg
+                  v-if="canSwitchBranch"
+                  class="branch-switcher-chevron"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              <div v-if="showBranchMenu && canSwitchBranch" class="branch-switcher-menu" role="listbox">
+                <button
+                  v-for="branch in availableBranches"
+                  :key="branch.id"
+                  type="button"
+                  class="branch-switcher-item"
+                  :class="{ 'is-active': branch.id === activeBranch?.id }"
+                  role="option"
+                  :aria-selected="branch.id === activeBranch?.id"
+                  @click="switchToBranch(branch)"
+                >
+                  <strong>{{ branch.name }}</strong>
+                  <small>{{ [branch.city, branch.code].filter(Boolean).join(' · ') }}</small>
+                </button>
+              </div>
+            </div>
+
             <button
               @click="logout"
               type="button"
@@ -291,38 +312,102 @@ const returnToAdmin = () => {
 </template>
 
 <style scoped>
+.branch-switcher {
+  display: flex;
+  align-items: center;
+}
+
 .branch-switcher-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  max-width: 220px;
-  padding: 0.4rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--cabinet-ink, #0b1c30) 12%, transparent);
-  background: color-mix(in srgb, var(--cabinet-bg-low, #eff4ff) 80%, transparent);
-  color: var(--cabinet-ink, #0b1c30);
-  font-size: 0.8rem;
+  gap: 0.45rem;
+  max-width: min(280px, 36vw);
+  min-height: 2.25rem;
+  padding: 0.25rem 0.65rem 0.25rem 0.55rem;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, #fff 70%, transparent);
+  color: #0b1c30;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cabinet-ink, #0b1c30) 8%, transparent);
+  cursor: default;
+}
+
+.branch-switcher-btn.is-menu {
   cursor: pointer;
 }
 
+.branch-switcher-btn.is-menu:hover,
+.branch-switcher-btn.is-open {
+  background: #fff;
+  color: #005444;
+  box-shadow: 0 1px 2px rgba(11, 28, 48, 0.08), 0 1px 1px rgba(11, 28, 48, 0.04);
+}
+
+.branch-switcher-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.branch-switcher-icon,
+.branch-switcher-chevron {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.branch-switcher-chevron {
+  width: 1rem;
+  height: 1rem;
+  opacity: 0.75;
+}
+
+.branch-switcher-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.15;
+  text-align: left;
+}
+
 .branch-switcher-label {
+  max-width: 14rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.branch-switcher-code {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #5a6b78;
+}
+
+.branch-switcher-btn.is-menu:hover .branch-switcher-code,
+.branch-switcher-btn.is-open .branch-switcher-code {
+  color: color-mix(in srgb, #005444 70%, #5a6b78);
 }
 
 .branch-switcher-menu {
   position: absolute;
   right: 0;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   z-index: 30;
-  min-width: 220px;
+  min-width: 240px;
   max-width: 320px;
-  padding: 0.35rem;
-  border-radius: 12px;
+  padding: 0.4rem;
+  border-radius: 14px;
   background: #fff;
   border: 1px solid #d7e0e8;
-  box-shadow: 0 8px 24px rgba(11, 28, 48, 0.12);
+  box-shadow: 0 10px 28px rgba(11, 28, 48, 0.14);
 }
 
 .branch-switcher-item {
@@ -331,10 +416,11 @@ const returnToAdmin = () => {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 0.55rem 0.7rem;
+  padding: 0.6rem 0.75rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
+  color: #0b1c30;
   text-align: left;
   cursor: pointer;
 }
@@ -344,8 +430,13 @@ const returnToAdmin = () => {
   background: color-mix(in srgb, var(--cabinet-mint, #c9eade) 55%, transparent);
 }
 
+.branch-switcher-item strong {
+  font-size: 0.9rem;
+}
+
 .branch-switcher-item small {
   color: #5a6b78;
+  font-size: 0.75rem;
 }
 
 .topbar-user-cluster {

@@ -1,9 +1,24 @@
 const { DEFAULT_MEMBER_CATEGORIES } = require("../data/member-categories.defaults")
 
-async function ensureMemberCategoriesSeed({ MemberCategory }) {
+async function resolveMainBranchId(Branch) {
+  if (!Branch) return null
+  const main =
+    (await Branch.findOne({ code: "NLU" }).select("_id").lean()) ||
+    (await Branch.findOne({ memberIdPrefix: "AAA" }).select("_id").lean()) ||
+    (await Branch.findOne().sort({ createdAt: 1 }).select("_id").lean())
+  return main?._id || null
+}
+
+async function ensureMemberCategoriesSeed({ MemberCategory, Branch = null }) {
+  if (!MemberCategory) return
+
+  const mainBranchId = await resolveMainBranchId(Branch)
+
   const ops = DEFAULT_MEMBER_CATEGORIES.map((row, index) => ({
     updateOne: {
-      filter: { code: row.code },
+      filter: mainBranchId
+        ? { branchId: mainBranchId, code: row.code }
+        : { code: row.code, $or: [{ branchId: null }, { branchId: { $exists: false } }] },
       update: {
         $setOnInsert: {
           code: row.code,
@@ -11,6 +26,7 @@ async function ensureMemberCategoriesSeed({ MemberCategory }) {
           isActive: true,
           sortOrder: index + 1,
           kafedra: row.kafedra ?? 3,
+          ...(mainBranchId ? { branchId: mainBranchId } : {}),
         },
       },
       upsert: true,
@@ -20,14 +36,25 @@ async function ensureMemberCategoriesSeed({ MemberCategory }) {
   const result = await MemberCategory.bulkWrite(ops)
   const upserted = result.upsertedCount || 0
   if (upserted) {
-    console.log("[seed] MemberCategory: inserted", upserted, "defaults")
+    console.log("[seed] MemberCategory: inserted", upserted, "defaults for main branch")
   }
+
+  const backfillFilter = mainBranchId
+    ? {
+        branchId: mainBranchId,
+        code: { $in: DEFAULT_MEMBER_CATEGORIES.map((r) => r.code) },
+        $or: [{ kafedra: { $exists: false } }, { kafedra: null }],
+      }
+    : {
+        code: { $in: DEFAULT_MEMBER_CATEGORIES.map((r) => r.code) },
+        $or: [{ kafedra: { $exists: false } }, { kafedra: null }],
+      }
 
   const backfillOps = DEFAULT_MEMBER_CATEGORIES.map((row) => ({
     updateOne: {
       filter: {
+        ...backfillFilter,
         code: row.code,
-        $or: [{ kafedra: { $exists: false } }, { kafedra: null }],
       },
       update: { $set: { kafedra: row.kafedra ?? 3 } },
     },

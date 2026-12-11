@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import authService from '@/service/auth.service';
 
@@ -18,6 +18,15 @@ const branchOptions = ref([]);
 const selectedBranchId = ref('');
 const dontAskAgain = ref(false);
 const pendingLogin = ref(null);
+
+const branchSelectOptions = computed(() =>
+  (branchOptions.value || []).map((branch) => ({
+    id: branch.id,
+    label: [branch.name, [branch.city, branch.code, branch.memberIdPrefix].filter(Boolean).join(' · ')]
+      .filter(Boolean)
+      .join(' — '),
+  })),
+);
 
 onMounted(() => {
   checked.value = localStorage.getItem('rememberMe') === 'true';
@@ -184,15 +193,18 @@ const confirmBranch = async () => {
       <div class="branch-card">
         <h2>Filialni tanlang</h2>
         <p class="branch-hint">Qaysi filial kabinetiga kirmoqchisiz?</p>
-        <div class="branch-list">
-          <label v-for="branch in branchOptions" :key="branch.id" class="branch-option">
-            <input v-model="selectedBranchId" type="radio" name="branch" :value="branch.id" />
-            <span>
-              <strong>{{ branch.name }}</strong>
-              <small>{{ [branch.city, branch.code, branch.memberIdPrefix].filter(Boolean).join(' · ') }}</small>
-            </span>
-          </label>
-        </div>
+        <label class="field branch-field">
+          <span>Filial</span>
+          <div class="control">
+            <i class="pi pi-building field-icon" aria-hidden="true"></i>
+            <select v-model="selectedBranchId" required>
+              <option disabled value="">Filialni tanlang</option>
+              <option v-for="opt in branchSelectOptions" :key="opt.id" :value="opt.id">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+        </label>
         <label class="remember branch-skip">
           <input v-model="dontAskAgain" type="checkbox" />
           <span>Boshqa so'ralmasin</span>
@@ -252,32 +264,42 @@ const confirmBranch = async () => {
   font-size: 0.95rem;
 }
 
-.branch-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 280px;
-  overflow: auto;
+.branch-field {
+  margin: 0;
 }
 
-.branch-option {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border: 1px solid #d7e0e8;
+.control select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 40px 12px 44px;
   border-radius: 12px;
+  border: 1px solid #bec9c4;
+  background: #fff;
+  color: #0b1c30;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  appearance: none;
   cursor: pointer;
 }
 
-.branch-option span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.control select:focus {
+  outline: none;
+  border-color: #005444;
+  box-shadow: 0 0 0 3px rgba(0, 84, 68, 0.16);
 }
 
-.branch-option small {
-  color: #5a6b78;
+.branch-field .control::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid #5a6b78;
+  border-bottom: 2px solid #5a6b78;
+  transform: translateY(-60%) rotate(45deg);
+  pointer-events: none;
 }
 
 .branch-skip {

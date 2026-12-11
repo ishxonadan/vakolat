@@ -220,16 +220,22 @@ const menuItems = [
         ]
       },
       {
-        label: "Filiallar",
-        icon: 'pi pi-fw pi-building',
-        to: "/filiallar",
-        requiredLevel: "rais",
-      },
-      {
         label: "Tizim boshqaruvi",
         icon: 'pi pi-fw pi-sliders-h',
-        to: "/system",
-        requiredPermissions: ["system_manage"],
+        items: [
+          {
+            label: "Filiallar",
+            icon: 'pi pi-fw pi-building',
+            to: "/filiallar",
+            requiredLevel: "rais",
+          },
+          {
+            label: "Umumiy sozlamalar",
+            icon: 'pi pi-fw pi-cog',
+            to: "/system",
+            requiredPermissions: ["system_manage"],
+          },
+        ],
       },
       {
         label: "Sozlamalar",
